@@ -43,7 +43,7 @@ beforeAll(async () => {
     new FastifyAdapter(),
     { logger: false },
   );
-  configureApp(app);
+  await configureApp(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });

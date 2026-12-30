@@ -3,7 +3,11 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { OriginGuard } from './origin.guard.js';
 import { PasswordService } from './password.service.js';
+import { SessionCookies } from './session-cookies.js';
+import { SessionService } from './session.service.js';
+import { SessionsRepository } from './sessions.repository.js';
 
 const LOGIN_WINDOW_MS = 60_000;
 
@@ -32,7 +36,14 @@ function loginAccountKey(req: Record<string, unknown>): string {
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService],
-  exports: [PasswordService],
+  providers: [
+    AuthService,
+    PasswordService,
+    SessionService,
+    SessionsRepository,
+    SessionCookies,
+    OriginGuard,
+  ],
+  exports: [PasswordService, SessionService, SessionCookies],
 })
 export class AuthModule {}

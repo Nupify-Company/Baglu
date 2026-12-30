@@ -15,6 +15,13 @@
       "when": 1795802672162,
       "tag": "0001_price_integrity_and_movement_index",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798594164337,
+      "tag": "0002_create_sessions",
+      "breakpoints": true
     }
   ]
 }

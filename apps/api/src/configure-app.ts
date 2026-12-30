@@ -1,15 +1,17 @@
+import fastifyCookie from '@fastify/cookie';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Environment } from './config/env.validation.js';
 
-export function configureApp(app: NestFastifyApplication) {
+export async function configureApp(app: NestFastifyApplication) {
   const config = app.get<ConfigService<Environment, true>>(ConfigService);
   const prefix = config.get('API_PREFIX', { infer: true });
   const version = config.get('API_VERSION', { infer: true });
   const environment = config.get('NODE_ENV', { infer: true });
 
+  await app.register(fastifyCookie);
   app.setGlobalPrefix(prefix);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: version });
   app.enableCors({

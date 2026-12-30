@@ -18,7 +18,7 @@ async function bootstrap() {
         abortOnError: false,
       },
     );
-    const { prefix, version, environment, port, host } = configureApp(app);
+    const { prefix, version, environment, port, host } = await configureApp(app);
     app.enableShutdownHooks();
     await app.listen(port, host);
     logger.log(

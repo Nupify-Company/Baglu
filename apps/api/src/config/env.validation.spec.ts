@@ -11,6 +11,9 @@ it('provides typed defaults for local development', () => {
     API_VERSION: '1',
     CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
     DATABASE_URL: databaseUrl,
+    ACCESS_TOKEN_TTL_SECONDS: 900,
+    REFRESH_TOKEN_TTL_SECONDS: 604_800,
+    SESSION_MAX_AGE_SECONDS: 2_592_000,
   });
 });
 
@@ -39,6 +42,8 @@ it.each([
   { CORS_ORIGINS: '*' },
   { CORS_ORIGINS: 'https://example.test/path' },
   { API_PREFIX: 'api/v1' },
+  { ACCESS_TOKEN_TTL_SECONDS: '5' },
+  { COOKIE_DOMAIN: 'https://example.test' },
 ])('reports invalid field names without exposing values', (override) => {
   expect(() => validateEnv({ DATABASE_URL: databaseUrl, ...override })).toThrow(
     `Invalid environment configuration: ${Object.keys(override)[0]}`,

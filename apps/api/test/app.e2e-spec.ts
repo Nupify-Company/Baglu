@@ -40,7 +40,7 @@ beforeAll(async () => {
       },
     );
     try {
-      configureApp(instance);
+      await configureApp(instance);
       await instance.init();
       await instance.getHttpAdapter().getInstance().ready();
       return instance;

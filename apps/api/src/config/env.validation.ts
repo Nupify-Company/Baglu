@@ -37,6 +37,32 @@ const envSchema = z.object({
       z.array(z.string().refine(isHttpOrigin, 'Expected an HTTP(S) origin')),
     ),
   DATABASE_URL: databaseUrlSchema,
+  // Short-lived access token, rotating refresh token and a hard session limit.
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(3_600)
+    .default(900),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(900)
+    .max(2_592_000)
+    .default(604_800),
+  SESSION_MAX_AGE_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(3_600)
+    .max(7_776_000)
+    .default(2_592_000),
+  // Parent domain shared by the app and the API (e.g. .example.com). Leave
+  // unset to issue host-only cookies.
+  COOKIE_DOMAIN: z
+    .string()
+    .trim()
+    .regex(/^\.?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i)
+    .optional(),
 });
 
 export type Environment = z.output<typeof envSchema>;

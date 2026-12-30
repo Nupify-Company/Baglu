@@ -4,16 +4,15 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
 import {
   storeMembers,
   storeSettings,
   stores,
-  users,
 } from '../../database/schema/index.js';
 import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
+import { findOrCreateUser } from './find-or-create-user.js';
 import { isValidSlug } from './slug.js';
 
 export const STORE_TYPES = [
@@ -104,27 +103,15 @@ export class StoreProvisioningService {
         });
         await tx.insert(storeSettings).values({ storeId });
 
-        const [existing] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(sql`lower(${users.email})`, ownerEmail))
-          .limit(1);
-        let ownerId = existing?.id;
-        if (!ownerId) {
-          const [created] = await tx
-            .insert(users)
-            .values({
-              name: ownerName,
-              email: ownerEmail,
-              passwordHash: unusableHash,
-            })
-            .returning({ id: users.id });
-          ownerId = created!.id;
-        }
+        const owner = await findOrCreateUser(tx, {
+          name: ownerName,
+          email: ownerEmail,
+          unusablePasswordHash: unusableHash,
+        });
         await tx
           .insert(storeMembers)
-          .values({ storeId, userId: ownerId, role: 'OWNER' });
-        return { ownerId, ownerCreated: !existing };
+          .values({ storeId, userId: owner.id, role: 'OWNER' });
+        return { ownerId: owner.id, ownerCreated: owner.created };
       });
     } catch (error) {
       if (isUniqueViolation(error)) {

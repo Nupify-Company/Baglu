@@ -1,0 +1,72 @@
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --admin-primary: #2455e9;
+  --admin-primary-dark: #10213c;
+
+  /* Surfaces */
+  --admin-background: #f8fafc;
+  --admin-surface: #ffffff;
+
+  /* Typography */
+  --admin-text: var(--admin-primary-dark);
+  --admin-text-secondary: #64748b;
+
+  /* Borders */
+  --admin-border: #e2e8f0;
+  --admin-field-border: var(--admin-text-secondary);
+
+  /* Feedback */
+  --admin-danger: #9c2929;
+
+  /* Interactive states */
+  --admin-primary-hover: color-mix(
+    in srgb,
+    var(--admin-primary) 80%,
+    var(--admin-primary-dark)
+  );
+
+  --admin-primary-tint: color-mix(
+    in srgb,
+    var(--admin-primary) 9%,
+    var(--admin-surface)
+  );
+
+  /* Border radius */
+  --admin-radius-sm: 8px;
+  --admin-radius-md: 12px;
+  --admin-radius-lg: 14px;
+  --admin-radius-xl: 20px;
+
+  /* Spacing */
+  --admin-space-xs: 4px;
+  --admin-space-sm: 8px;
+  --admin-space-md: 12px;
+  --admin-space-lg: 16px;
+  --admin-space-xl: 24px;
+  --admin-space-2xl: 32px;
+
+  /* Shadows */
+  --admin-shadow-sm: 0 1px 2px rgb(16 33 60 / 15%);
+  --admin-shadow-md: 0 3px 12px rgb(16 33 60 / 2.4%);
+
+  /* Typography */
+  --admin-font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Transitions */
+  --admin-transition-fast: 150ms ease;
+  --admin-transition-normal: 250ms ease;
+
+  /* Status colors */
+  --admin-success: #24543b;
+  --admin-success-background: #edf6ef;
+
+  --admin-warning: #654914;
+  --admin-warning-background: #f7f1e2;
+
+  --admin-critical: #842727;
+  --admin-critical-background: #faeeee;
+}

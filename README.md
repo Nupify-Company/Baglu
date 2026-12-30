@@ -1,4 +1,4 @@
-# VitraFlow
+# Baglu
 
 Plataforma de catálogos digitais e estoque para múltiplas lojas. O primeiro catálogo é o da RN Imports, uma loja de calçados.
 
@@ -98,7 +98,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Configure `TEST_DATABASE_URL` com o banco e o usuário `vitraflow_test` em loopback. A suíte confirma essas identidades no servidor antes de escrever, aplica as migrações versionadas e reverte as transações de fixtures. O serviço de testes usa armazenamento temporário. O CI provisiona um PostgreSQL vazio e executa as verificações em pushes e PRs para `main` e `develop`.
+Configure `TEST_DATABASE_URL` com o banco e o usuário `baglu_test` em loopback. A suíte confirma essas identidades no servidor antes de escrever, aplica as migrações versionadas e reverte as transações de fixtures. O serviço de testes usa armazenamento temporário. O CI provisiona um PostgreSQL vazio e executa as verificações em pushes e PRs para `main` e `develop`.
 
 ## Troubleshooting
 

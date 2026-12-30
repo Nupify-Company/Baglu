@@ -1,4 +1,4 @@
-# VitraFlow API
+# Baglu API
 
 API REST NestJS com Fastify. `src/configure-app.ts` configura a execução e a suíte HTTP. `src/database/schema/index.ts` é a entrada do Drizzle ORM e do Drizzle Kit. As migrações versionadas ficam em `drizzle/`.
 

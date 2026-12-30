@@ -1,6 +1,6 @@
 # Arquitetura
 
-VitraFlow é um monólito modular distribuído no workspace em uma API REST e dois front-ends independentes. O PostgreSQL é acessado pela API. Os front-ends podem chamar a mesma API no navegador ou nos respectivos servidores Next.js.
+Baglu é um monólito modular distribuído no workspace em uma API REST e dois front-ends independentes. O PostgreSQL é acessado pela API. Os front-ends podem chamar a mesma API no navegador ou nos respectivos servidores Next.js.
 
 ```mermaid
 flowchart LR

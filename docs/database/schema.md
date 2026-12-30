@@ -1,4 +1,4 @@
-# Modelo inicial — VitraFlow
+# Modelo inicial — Baglu
 
 PostgreSQL 17, Drizzle ORM. Cada produto representa um modelo/cor de calçado; variações representam tamanhos BR (inteiros ou meios números, até 60). Estoque por quantidade, sem reserva na sacola, baixa manual após negociação no WhatsApp. Não há tabela de vendas nesta fase.
 

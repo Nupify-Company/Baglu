@@ -103,6 +103,8 @@ services:
       dockerfile: infra/docker/development/admin.Dockerfile
     environment: &frontend_env
       NODE_ENV: development
+      API_PREFIX: ${API_PREFIX:-api}
+      API_VERSION: ${API_VERSION:-1}
       API_INTERNAL_URL: http://api:3002
       NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3002}
     ports:

@@ -12,6 +12,14 @@ export async function configureApp(app: NestFastifyApplication) {
   const environment = config.get('NODE_ENV', { infer: true });
 
   await app.register(fastifyCookie);
+  // Cookie-authenticated responses must never be reused by a shared cache.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (_request, reply, done) => {
+      reply.header('Cache-Control', 'private, no-store');
+      done();
+    });
   app.setGlobalPrefix(prefix);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: version });
   app.enableCors({

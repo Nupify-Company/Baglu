@@ -65,6 +65,7 @@ describe('POST /api/v1/auth/login', () => {
     const email = await createUser();
     const response = await login({ email, password });
     expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.json().user).toMatchObject({ email });
     expect(response.body).not.toMatch(/argon2|password|hash/i);
     const { rows } = await pool.query(
@@ -72,6 +73,17 @@ describe('POST /api/v1/auth/login', () => {
       [email],
     );
     expect(rows[0].last_login_at).not.toBeNull();
+  });
+
+  it('rejects login from an untrusted browser origin before issuing cookies', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { origin: 'https://example.org' },
+      payload: { email: await createUser(), password },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.cookies).toHaveLength(0);
   });
 
   it('is case-insensitive on the e-mail', async () => {

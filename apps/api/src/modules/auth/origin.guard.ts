@@ -33,3 +33,12 @@ export class OriginGuard implements CanActivate {
     throw new ForbiddenException('Origin not allowed');
   }
 }
+
+// Login also sets cookies. Keep clients without Origin (e.g. CLI) supported.
+@Injectable()
+export class LoginOriginGuard extends OriginGuard {
+  override canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<FastifyRequest>();
+    return request.headers.origin === undefined || super.canActivate(context);
+  }
+}

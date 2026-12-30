@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./.tmp/provision",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false,
+    "noEmitOnError": true
+  },
+  "include": ["src", "scripts/provision-store.ts"]
+}

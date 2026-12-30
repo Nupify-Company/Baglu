@@ -2,12 +2,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { routes } from '@/config/navigation';
-import { ActiveLink } from './active-link';
+import { Logout } from './session';
 import { Disclosure } from './disclosure';
 import { Icon } from './icon';
 import styles from './shell.module.css';
 
-export function AdminHeader() {
+export function AdminHeader({ name, email }: { name: string; email: string }) {
   return (
     <header className="border-admin-border bg-admin-surface max-md:border-b">
       <div
@@ -18,7 +18,7 @@ export function AdminHeader() {
             src="/baglu.png"
             alt=""
             width={42}
-            height={40}
+            height={42}
             unoptimized
             className="object-contain"
           />
@@ -38,13 +38,21 @@ export function AdminHeader() {
             <h2 className="text-xl font-bold">Notificações</h2>
             <p className="mt-2 text-sm text-admin-text-secondary">Nenhuma notificação.</p>
           </Disclosure>
-          <ActiveLink
-            item={routes.profile}
-            className="grid size-9 place-items-center rounded-full bg-admin-primary-tint text-[0.8125rem] font-bold text-admin-primary-hover aria-[current=page]:ring-2 aria-[current=page]:ring-admin-primary"
+          <Disclosure
+            className={`${styles.notifications} ${styles.account}`}
+            label={`Conta de ${name}`}
+            trigger={<strong>{Array.from(name.trim() || email)[0]?.toUpperCase()}</strong>}
           >
-            <span aria-hidden="true">B</span>
-            <span className="sr-only">{routes.profile.label}</span>
-          </ActiveLink>
+            <p className="font-bold wrap-anywhere">{name}</p>
+            <p className="mt-1 text-sm text-admin-text-secondary wrap-anywhere">{email}</p>
+            <Link
+              href={routes.profile.href}
+              className="mt-4 block font-semibold text-admin-primary"
+            >
+              {routes.profile.label}
+            </Link>
+            <Logout />
+          </Disclosure>
         </div>
       </div>
     </header>

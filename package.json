@@ -15,13 +15,13 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:generate": "pnpm --filter @vitraflow/api db:generate",
-    "db:migrate": "pnpm --filter @vitraflow/api db:migrate",
-    "db:studio": "pnpm --filter @vitraflow/api db:studio",
-    "db:check": "pnpm --filter @vitraflow/api db:check",
+    "db:generate": "pnpm --filter @baglu/api db:generate",
+    "db:migrate": "pnpm --filter @baglu/api db:migrate",
+    "db:studio": "pnpm --filter @baglu/api db:studio",
+    "db:check": "pnpm --filter @baglu/api db:check",
     "test:cov": "turbo run test:cov",
-    "test:e2e": "pnpm --filter @vitraflow/api test:e2e",
-    "db:migrate:test": "pnpm --filter @vitraflow/api db:migrate:test"
+    "test:e2e": "pnpm --filter @baglu/api test:e2e",
+    "db:migrate:test": "pnpm --filter @baglu/api db:migrate:test"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

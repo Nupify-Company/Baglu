@@ -22,7 +22,7 @@ import {
   ResetPasswordDto,
 } from './dto/password-reset.dto.js';
 import { PasswordResetService } from './password-reset.service.js';
-import { OriginGuard } from './origin.guard.js';
+import { LoginOriginGuard, OriginGuard } from './origin.guard.js';
 import { SessionCookies } from './session-cookies.js';
 import {
   type ClientMeta,
@@ -48,10 +48,11 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(LoginOriginGuard, ThrottlerGuard)
   @ApiOperation({ summary: 'Validate credentials and start a session' })
   @ApiResponse({ status: 200, description: 'Session cookies were set' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
+  @ApiResponse({ status: 403, description: 'Origin not allowed' })
   @ApiResponse({ status: 429, description: 'Too many attempts' })
   async login(
     @Body() dto: LoginDto,
@@ -94,7 +95,7 @@ export class AuthController {
       this.cookies.set(reply, session);
       return { user };
     } catch (error) {
-      this.cookies.clear(reply);
+      if (error instanceof UnauthorizedException) this.cookies.clear(reply);
       throw error;
     }
   }

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 
+import { privatePage } from '@/components/admin/private-page';
 import { PageHeading } from '@/components/admin/page-heading';
 import { routes } from '@/config/navigation';
 
 export const metadata: Metadata = { title: routes.settings.label };
 
-export default function SettingsPage() {
+function SettingsPage() {
   return (
     <PageHeading
       title={routes.settings.label}
@@ -13,3 +14,5 @@ export default function SettingsPage() {
     />
   );
 }
+
+export default privatePage(SettingsPage);

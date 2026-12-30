@@ -46,7 +46,7 @@ pnpm dev
 | `CORS_ORIGINS`                                      | Origens HTTP(S) exatas, separadas por vírgula. Uma lista vazia desativa CORS em execução local ou em container. |
 | `STOREFRONT_PORT`, `ADMIN_PORT`, `API_PORT`         | Portas publicadas pelo Compose, padrões `3000`, `3001` e `3002`.                                                |
 
-Codifique caracteres reservados de senhas na URL. Ajuste as URLs e origens em conjunto ao trocar uma porta. O Compose injeta `NEXT_PUBLIC_API_URL` para uso público no navegador, padrão `http://localhost:3002`, e `API_INTERNAL_URL` para uso no servidor Next.js, `http://api:3002` dentro da rede Docker. Na execução direta os front-ends alcançam a API por `http://localhost:3002`.
+Codifique caracteres reservados de senhas na URL. Ajuste as URLs e origens em conjunto ao trocar uma porta. O Compose injeta `NEXT_PUBLIC_API_URL` para uso público no navegador, padrão `http://localhost:3002`, e `API_INTERNAL_URL` para uso no servidor Next.js, `http://api:3002` dentro da rede Docker. O [Admin](apps/admin/README.md) usa caminhos relativos no navegador e `API_INTERNAL_URL` no servidor (padrão local `http://127.0.0.1:3002`).
 
 ## Desenvolvimento com Docker
 
@@ -98,7 +98,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Configure `TEST_DATABASE_URL` com o banco e o usuário `baglu_test` em loopback. A suíte confirma essas identidades no servidor antes de escrever, aplica as migrações versionadas e reverte as transações de fixtures. O serviço de testes usa armazenamento temporário. O CI provisiona um PostgreSQL vazio e executa as verificações em pushes e PRs para `main` e `develop`.
+Configure `TEST_DATABASE_URL` com o banco e o usuário `vitraflow_test` em loopback. O migrador de testes e a suíte confirmam essas identidades no servidor antes de escrever. O serviço de testes usa armazenamento temporário. O CI provisiona um PostgreSQL vazio e executa as verificações em pushes e PRs para `main` e `develop`.
 
 ## Troubleshooting
 

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 
+import { privatePage } from '@/components/admin/private-page';
 import { PageHeading } from '@/components/admin/page-heading';
 import { routes } from '@/config/navigation';
 
 export const metadata: Metadata = { title: routes.appearance.label };
 
-export default function AppearancePage() {
+function AppearancePage() {
   return (
     <PageHeading
       title={routes.appearance.label}
@@ -13,3 +14,5 @@ export default function AppearancePage() {
     />
   );
 }
+
+export default privatePage(AppearancePage);

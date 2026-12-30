@@ -134,6 +134,7 @@ describe('authenticated access', () => {
       cookies: { baglu_at: at },
     });
     expect(byCookie.statusCode).toBe(200);
+    expect(byCookie.headers['cache-control']).toBe('private, no-store');
     expect(byCookie.json().user).toMatchObject({ email });
     expect(byCookie.body).not.toMatch(/hash|argon2|password/i);
 

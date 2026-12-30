@@ -56,6 +56,12 @@ const envSchema = z.object({
     .min(3_600)
     .max(7_776_000)
     .default(2_592_000),
+  PASSWORD_RESET_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(300)
+    .max(86_400)
+    .default(3_600),
   // Parent domain shared by the app and the API (e.g. .example.com). Leave
   // unset to issue host-only cookies.
   COOKIE_DOMAIN: z

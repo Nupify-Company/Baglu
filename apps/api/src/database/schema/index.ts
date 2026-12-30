@@ -11,3 +11,4 @@ export * from './product-variants.js';
 export * from './product-images.js';
 export * from './inventory-movements.js';
 export * from './sessions.js';
+export * from './password-reset-tokens.js';

@@ -1,0 +1,56 @@
+import { randomBytes } from 'node:crypto';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Environment } from '../../config/env.validation.js';
+import { UsersRepository } from '../users/users.repository.js';
+import { PasswordResetNotifier } from './password-reset-notifier.js';
+import { PasswordResetRepository } from './password-reset.repository.js';
+import { PasswordService } from './password.service.js';
+import { hashToken } from './session.service.js';
+
+export const INVALID_RESET_TOKEN_MESSAGE = 'Invalid or expired token';
+
+@Injectable()
+export class PasswordResetService {
+  constructor(
+    private readonly users: UsersRepository,
+    private readonly tokens: PasswordResetRepository,
+    private readonly passwords: PasswordService,
+    private readonly notifier: PasswordResetNotifier,
+    private readonly config: ConfigService<Environment, true>,
+  ) {}
+
+  /**
+   * Always resolves the same way, whether or not the email belongs to an
+   * account, so the endpoint cannot be used to discover registered emails.
+   */
+  async request(email: string): Promise<void> {
+    const user = await this.users.findCredentialsByEmail(email);
+    if (!user?.isActive) return;
+
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(
+      Date.now() +
+        this.config.get('PASSWORD_RESET_TTL_SECONDS', { infer: true }) * 1000,
+    );
+    await this.tokens.create(user.id, hashToken(token), expiresAt);
+    await this.notifier.send({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      token,
+      expiresAt,
+    });
+  }
+
+  /** Sets the new password and signs the account out everywhere. */
+  async reset(token: string, newPassword: string): Promise<void> {
+    const passwordHash = await this.passwords.hash(newPassword);
+    const ok = await this.tokens.consume(
+      hashToken(token),
+      passwordHash,
+      new Date(),
+    );
+    if (!ok) throw new BadRequestException(INVALID_RESET_TOKEN_MESSAGE);
+  }
+}

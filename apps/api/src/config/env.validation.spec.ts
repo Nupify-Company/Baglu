@@ -14,6 +14,7 @@ it('provides typed defaults for local development', () => {
     ACCESS_TOKEN_TTL_SECONDS: 900,
     REFRESH_TOKEN_TTL_SECONDS: 604_800,
     SESSION_MAX_AGE_SECONDS: 2_592_000,
+    PASSWORD_RESET_TTL_SECONDS: 3_600,
   });
 });
 

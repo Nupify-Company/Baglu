@@ -13,10 +13,15 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService, type AuthenticatedUser } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import {
+  ForgotPasswordDto,
+  ResetPasswordDto,
+} from './dto/password-reset.dto.js';
+import { PasswordResetService } from './password-reset.service.js';
 import { OriginGuard } from './origin.guard.js';
 import { SessionCookies } from './session-cookies.js';
 import {
@@ -37,6 +42,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sessions: SessionService,
     private readonly cookies: SessionCookies,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   @Public()
@@ -115,5 +121,42 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Authentication required' })
   me(@CurrentUser() user: AuthenticatedUser): { user: AuthenticatedUser } {
     return { user };
+  }
+
+  @Public()
+  @Post('password/forgot')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseGuards(ThrottlerGuard)
+  @ApiOperation({ summary: 'Request a password reset email' })
+  @ApiResponse({
+    status: 202,
+    description: 'Same answer whether or not the account exists',
+  })
+  @ApiResponse({ status: 429, description: 'Too many attempts' })
+  async forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    await this.passwordReset.request(dto.email);
+    return {
+      message: 'If the email is registered, a reset link has been sent',
+    };
+  }
+
+  @Public()
+  @Post('password/reset')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(ThrottlerGuard)
+  // The body has no email, so only the per-address limit makes sense here; the
+  // token itself carries 256 bits of entropy.
+  @SkipThrottle({ 'login-account': true })
+  @ApiOperation({ summary: 'Set a new password using a reset token' })
+  @ApiResponse({
+    status: 204,
+    description: 'Password changed, sessions revoked',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  @ApiResponse({ status: 429, description: 'Too many attempts' })
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.passwordReset.reset(dto.token, dto.password);
   }
 }

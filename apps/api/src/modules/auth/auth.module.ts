@@ -6,6 +6,12 @@ import { AuthGuard } from './auth.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { OriginGuard } from './origin.guard.js';
+import {
+  LoggingPasswordResetNotifier,
+  PasswordResetNotifier,
+} from './password-reset-notifier.js';
+import { PasswordResetRepository } from './password-reset.repository.js';
+import { PasswordResetService } from './password-reset.service.js';
 import { PasswordService } from './password.service.js';
 import { SessionCookies } from './session-cookies.js';
 import { SessionService } from './session.service.js';
@@ -45,6 +51,9 @@ function loginAccountKey(req: Record<string, unknown>): string {
     SessionsRepository,
     SessionCookies,
     OriginGuard,
+    PasswordResetService,
+    PasswordResetRepository,
+    { provide: PasswordResetNotifier, useClass: LoggingPasswordResetNotifier },
     // Default deny: every route is private unless it is marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

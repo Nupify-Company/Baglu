@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { TenantDatabase } from './tenant-database.service.js';
+import { TenantGuard } from './tenant.guard.js';
+
+@Module({
+  providers: [
+    TenantDatabase,
+    // Runs after AuthGuard (AuthModule is imported first) and fails closed
+    // with 401 if it ever runs without an authenticated user.
+    { provide: APP_GUARD, useClass: TenantGuard },
+  ],
+  exports: [TenantDatabase],
+})
+export class TenancyModule {}

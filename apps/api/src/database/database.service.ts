@@ -7,6 +7,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 
+import { APP_DATABASE_ROLE } from './app-role.js';
 import * as schema from './schema/index.js';
 
 @Injectable()
@@ -18,6 +19,9 @@ export class DatabaseService implements OnApplicationShutdown {
   constructor(configService: ConfigService) {
     this.pool = new Pool({
       connectionString: configService.getOrThrow<string>('DATABASE_URL'),
+      // Every session runs as the restricted role, so row-level security
+      // applies to the API even when the login role is a superuser.
+      options: `-c role=${APP_DATABASE_ROLE}`,
 
       max: 10,
       idleTimeoutMillis: 30_000,

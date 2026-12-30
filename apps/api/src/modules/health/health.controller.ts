@@ -9,8 +9,10 @@ import {
   ApiOperation,
 } from '@nestjs/swagger';
 
+import { Public } from '../../common/decorators/public.decorator.js';
 import { DatabaseService } from '../../database/database.service.js';
 
+@Public()
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {

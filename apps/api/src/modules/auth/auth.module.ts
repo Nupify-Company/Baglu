@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { UsersModule } from '../users/users.module.js';
+import { AuthGuard } from './auth.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { OriginGuard } from './origin.guard.js';
@@ -43,6 +45,8 @@ function loginAccountKey(req: Record<string, unknown>): string {
     SessionsRepository,
     SessionCookies,
     OriginGuard,
+    // Default deny: every route is private unless it is marked @Public().
+    { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [PasswordService, SessionService, SessionCookies],
 })

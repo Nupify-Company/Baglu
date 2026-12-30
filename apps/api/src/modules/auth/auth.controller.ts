@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -9,6 +10,8 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -36,6 +39,7 @@ export class AuthController {
     private readonly cookies: SessionCookies,
   ) {}
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(ThrottlerGuard)
@@ -57,6 +61,9 @@ export class AuthController {
     return { user };
   }
 
+  // Public to the access-token guard: it is authenticated by the refresh
+  // cookie (and OriginGuard), not by an access token.
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @UseGuards(OriginGuard)
@@ -86,6 +93,7 @@ export class AuthController {
     }
   }
 
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(OriginGuard)
@@ -99,5 +107,13 @@ export class AuthController {
     const token = this.cookies.refreshToken(request);
     if (token) await this.sessions.revokeByRefreshToken(token);
     this.cookies.clear(reply);
+  }
+
+  @Get('me')
+  @ApiOperation({ summary: 'Return the authenticated user' })
+  @ApiResponse({ status: 200, description: 'The current user' })
+  @ApiResponse({ status: 401, description: 'Authentication required' })
+  me(@CurrentUser() user: AuthenticatedUser): { user: AuthenticatedUser } {
+    return { user };
   }
 }

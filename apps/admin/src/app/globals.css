@@ -1,26 +1,73 @@
+
 @import "tailwindcss";
+@import "../styles/tokens.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Tailwind theme */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Colors */
+  --color-admin-primary: var(--admin-primary);
+  --color-admin-primary-dark: var(--admin-primary-dark);
+  --color-admin-primary-hover: var(--admin-primary-hover);
+  --color-admin-primary-tint: var(--admin-primary-tint);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-admin-background: var(--admin-background);
+  --color-admin-surface: var(--admin-surface);
+
+  --color-admin-text: var(--admin-text);
+  --color-admin-text-secondary: var(--admin-text-secondary);
+
+  --color-admin-border: var(--admin-border);
+  --color-admin-field-border: var(--admin-field-border);
+  --color-admin-danger: var(--admin-danger);
+
+  /* Border radius */
+  --radius-admin-sm: var(--admin-radius-sm);
+  --radius-admin-md: var(--admin-radius-md);
+  --radius-admin-lg: var(--admin-radius-lg);
+  --radius-admin-xl: var(--admin-radius-xl);
+
+  /* Shadows */
+  --shadow-admin-sm: var(--admin-shadow-sm);
+  --shadow-admin-md: var(--admin-shadow-md);
+
+  /* Typography */
+  --font-admin: var(--admin-font-family);
+
+  /* Status colors */
+  --color-admin-success: var(--admin-success);
+  --color-admin-success-background: var(--admin-success-background);
+
+  --color-admin-warning: var(--admin-warning);
+  --color-admin-warning-background: var(--admin-warning-background);
+
+  --color-admin-critical: var(--admin-critical);
+  --color-admin-critical-background: var(--admin-critical-background);
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Global styles */
+@layer base {
+  body {
+    background: var(--admin-background);
+    color: var(--admin-text);
+    font-family: var(--admin-font-family);
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--admin-primary-dark);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--admin-primary);
+    outline-offset: 3px;
+  }
 }

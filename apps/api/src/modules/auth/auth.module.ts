@@ -57,6 +57,11 @@ function loginAccountKey(req: Record<string, unknown>): string {
     // Default deny: every route is private unless it is marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [PasswordService, SessionService, SessionCookies],
+  exports: [
+    PasswordService,
+    SessionService,
+    SessionCookies,
+    PasswordResetService,
+  ],
 })
 export class AuthModule {}

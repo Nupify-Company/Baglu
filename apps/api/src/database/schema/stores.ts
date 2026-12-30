@@ -1,10 +1,14 @@
 import { pgTable, uuid, varchar, timestamp } from 'drizzle-orm/pg-core';
-import { storeStatus } from './enums.js';
+import { storeStatus, storeType } from './enums.js';
 
 export const stores = pgTable('stores', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 150 }).notNull(),
   slug: varchar('slug', { length: 100 }).notNull().unique(),
+  storeType: storeType('store_type').notNull(),
+  // Own domain (e.g. loja.example.com). Empty in the MVP; the slug is the
+  // public identifier.
+  customDomain: varchar('custom_domain', { length: 253 }).unique(),
   email: varchar('email', { length: 255 }),
   phone: varchar('phone', { length: 20 }),
   status: storeStatus('status').default('ACTIVE').notNull(),

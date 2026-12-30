@@ -9,6 +9,7 @@ import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { StoresModule } from './modules/stores/stores.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
     DatabaseModule,
     AuthModule,
     TenancyModule,
+    StoresModule,
     HealthModule,
   ],
   controllers: [AppController],

@@ -26,6 +26,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:check": "drizzle-kit check",
+    "provision:store": "tsx ./scripts/provision-store.ts",
     "db:migrate:test": "tsx ./test/migrate-test-database.ts"
   },
   "dependencies": {

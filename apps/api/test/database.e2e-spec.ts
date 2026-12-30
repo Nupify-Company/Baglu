@@ -43,8 +43,8 @@ beforeAll(async () => {
   db = drizzle(client, { schema });
 
   await db.insert(schema.stores).values([
-    { id: storeId, name: 'Fixture', slug: storeId },
-    { id: otherStoreId, name: 'Fixture', slug: otherStoreId },
+    { id: storeId, name: 'Fixture', slug: storeId, storeType: 'PERFUME' },
+    { id: otherStoreId, name: 'Fixture', slug: otherStoreId, storeType: 'PERFUME' },
   ]);
   await db.insert(schema.users).values([
     {
@@ -296,7 +296,7 @@ it('rejects inconsistent movement balances and directions', async () => {
 
 it('enforces slug, membership, association, email and primary image uniqueness', async () => {
   await rejectsConstraint(
-    () => db.insert(schema.stores).values({ name: 'Duplicate', slug: storeId }),
+    () => db.insert(schema.stores).values({ name: 'Duplicate', slug: storeId, storeType: 'PERFUME' }),
     'stores_slug_unique',
     '23505',
   );

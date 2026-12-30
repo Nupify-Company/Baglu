@@ -54,7 +54,7 @@ async function createStore(label: string) {
   const {
     rows: [row],
   } = await owner.query(
-    'INSERT INTO stores (name, slug) VALUES ($1, $2) RETURNING id',
+    "INSERT INTO stores (name, slug, store_type) VALUES ($1, $2, 'PERFUME') RETURNING id",
     [label, `${label}-${randomUUID()}`],
   );
   storeIds.push(row.id);

@@ -93,7 +93,7 @@ beforeAll(async () => {
   const {
     rows: [store],
   } = await owner.query(
-    'INSERT INTO stores (name, slug) VALUES ($1, $2) RETURNING id',
+    "INSERT INTO stores (name, slug, store_type) VALUES ($1, $2, 'PERFUME') RETURNING id",
     ['rbac', `rbac-${randomUUID()}`],
   );
   storeId = store.id;

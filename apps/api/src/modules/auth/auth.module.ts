@@ -5,7 +5,7 @@ import { UsersModule } from '../users/users.module.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { OriginGuard } from './origin.guard.js';
+import { LoginOriginGuard, OriginGuard } from './origin.guard.js';
 import {
   LoggingPasswordResetNotifier,
   PasswordResetNotifier,
@@ -51,6 +51,7 @@ function loginAccountKey(req: Record<string, unknown>): string {
     SessionsRepository,
     SessionCookies,
     OriginGuard,
+    LoginOriginGuard,
     PasswordResetService,
     PasswordResetRepository,
     { provide: PasswordResetNotifier, useClass: LoggingPasswordResetNotifier },

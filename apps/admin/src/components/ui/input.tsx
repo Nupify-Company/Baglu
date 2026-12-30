@@ -1,10 +1,11 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 export type InputProps = ComponentPropsWithoutRef<"input"> & {
   id: string;
   label?: string;
   error?: string;
   description?: string;
+  endAction?: ReactNode;
 };
 
 export function Input({
@@ -12,6 +13,7 @@ export function Input({
   label,
   error,
   description,
+  endAction,
   className,
   type = "text",
   required,
@@ -36,7 +38,7 @@ export function Input({
     "w-full min-w-0 min-h-[42px]",
     "rounded-admin-md border",
     "bg-admin-surface text-admin-text",
-    "px-[10px] py-[9px]",
+    endAction ? "pl-[10px] pr-12 py-[9px]" : "px-[10px] py-[9px]",
     "text-base sm:text-sm font-normal",
     "placeholder:text-admin-text-secondary",
     "transition-colors duration-150",
@@ -69,15 +71,22 @@ export function Input({
         </label>
       )}
 
-      <input
-        {...props}
-        id={id}
-        type={type}
-        required={required}
-        className={classes}
-        aria-invalid={hasError ? true : ariaInvalid}
-        aria-describedby={describedBy}
-      />
+      <div className="relative min-w-0">
+        <input
+          {...props}
+          id={id}
+          type={type}
+          required={required}
+          className={classes}
+          aria-invalid={hasError ? true : ariaInvalid}
+          aria-describedby={describedBy}
+        />
+        {endAction && (
+          <div className="absolute inset-y-0 right-1 flex items-center">
+            {endAction}
+          </div>
+        )}
+      </div>
 
       {description && (
         <p

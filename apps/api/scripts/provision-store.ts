@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import { parseArgs } from 'node:util';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module.js';
@@ -45,7 +46,11 @@ try {
         : 'The owner already had an account and keeps their password.'),
   );
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(
+    error instanceof HttpException && error.getStatus() < 500
+      ? error.message
+      : 'Store provisioning failed.',
+  );
   process.exitCode = 1;
 } finally {
   await app.close();

@@ -23,3 +23,7 @@ export const adminNavigation = {
 export function isRouteActive(pathname: string, { href, exact }: NavigationItem) {
   return pathname === href || (!exact && pathname.startsWith(href + '/'));
 }
+
+export function loginDestination(next?: string | string[]) {
+  return Object.values(routes).find(({ href }) => href === next)?.href ?? routes.overview.href;
+}

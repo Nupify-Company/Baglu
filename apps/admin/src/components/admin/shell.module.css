@@ -121,8 +121,12 @@
   }
 
   .notifications > button[aria-expanded='true'] + div {
-    right: -42px;
+    right: -50px;
     width: min(350px, 100vw - 28px);
+  }
+
+  .account > button[aria-expanded='true'] + div {
+    right: 0;
   }
 
   .navigation {

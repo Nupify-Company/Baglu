@@ -9,6 +9,8 @@ import { PlatformAuthGuard } from './platform-auth.guard.js';
 import { PlatformAuthService } from './platform-auth.service.js';
 import { PlatformSessionModule } from './platform-session.module.js';
 import { PlatformMetricsController } from './platform-metrics.controller.js';
+import { DrizzlePlatformStoresRepository } from './repositories/drizzle-platform-stores.repository.js';
+import { PlatformStoresRepository } from './repositories/platform-stores.repository.js';
 import { PlatformStoresController } from './platform-stores.controller.js';
 import { PlatformStoresService } from './platform-stores.service.js';
 
@@ -53,6 +55,10 @@ function accountKey(req: Record<string, unknown>): string {
     PlatformAuthService,
     PlatformAuthGuard,
     PlatformStoresService,
+    {
+      provide: PlatformStoresRepository,
+      useClass: DrizzlePlatformStoresRepository,
+    },
     AuditQueryService,
     PasswordService,
   ],

@@ -60,13 +60,7 @@ afterAll(async () => {
   }
 });
 
-it('initializes Fastify and exposes the versioned API root', async () => {
-  const response = await app.inject({ method: 'GET', url: '/api/v1' });
-  expect(response.statusCode).toBe(200);
-  expect(response.body).toBe('Hello World!');
-});
-
-it.each(['/', '/api', '/api/v2', '/api/v1/missing', '/docs'])(
+it.each(['/', '/api', '/api/v1', '/api/v2', '/api/v1/missing', '/docs'])(
   'returns 404 for %s',
   async (url) => {
     expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
@@ -125,7 +119,7 @@ it.each([
 ])('uses the configured CORS allowlist for %s', async (origin, header) => {
   const response = await app.inject({
     method: 'GET',
-    url: '/api/v1',
+    url: '/api/v1/health',
     headers: { origin },
   });
   expect(response.statusCode).toBe(200);

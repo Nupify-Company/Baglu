@@ -2,9 +2,6 @@ import { resolve } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
-
 import { validateEnv } from './config/env.validation.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -47,7 +44,5 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
     PlatformModule,
     HealthModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

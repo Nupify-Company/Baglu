@@ -91,7 +91,6 @@ afterAll(async () => {
 describe('default deny', () => {
   it('keeps the explicitly public routes open', async () => {
     for (const url of [
-      '/api/v1',
       '/api/v1/health',
       '/api/v1/health/ready',
       '/api/v1/probe/public',

@@ -503,3 +503,95 @@ describe('the application role cannot bypass row-level security', () => {
     expect(rows[0].n).toBe(0);
   });
 });
+
+describe('platform impersonations are row-secured', () => {
+  const adminIds: string[] = [];
+  let first: string;
+  let second: string;
+
+  async function admin(label: string) {
+    const {
+      rows: [row],
+    } = await pool.query(
+      'INSERT INTO platform_admins (email, name) VALUES ($1, $2) RETURNING id',
+      [`${label}-${randomUUID()}@example.com`, label],
+    );
+    adminIds.push(row.id);
+    return row.id as string;
+  }
+
+  async function asAdmin<T>(
+    adminId: string,
+    work: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE baglu_app');
+      await client.query(
+        "SELECT set_config('app.platform_admin_id', $1, true)",
+        [adminId],
+      );
+      return await work(client);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  }
+
+  beforeAll(async () => {
+    first = await admin('first');
+    second = await admin('second');
+    await pool.query(
+      `INSERT INTO platform_impersonations (admin_id, store_id, reason, expires_at)
+       VALUES ($1, $3, 'support', now() + interval '1 hour'),
+              ($2, $3, 'support', now() + interval '1 hour')`,
+      [first, second, a.storeId],
+    );
+  });
+  afterAll(async () => {
+    await pool.query(
+      'DELETE FROM platform_impersonations WHERE admin_id = ANY($1)',
+      [adminIds],
+    );
+    await pool.query('DELETE FROM platform_admins WHERE id = ANY($1)', [
+      adminIds,
+    ]);
+  });
+
+  it('shows an admin only their own impersonations', async () => {
+    const { rows } = await asAdmin(first, (c) =>
+      c.query('SELECT admin_id FROM platform_impersonations'),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].admin_id).toBe(first);
+  });
+
+  it('shows nothing to a store scope or without a scope', async () => {
+    for (const scope of [{ storeId: a.storeId }, {}]) {
+      const { rows } = await asApp(scope, (c) =>
+        c.query('SELECT count(*)::int AS n FROM platform_impersonations'),
+      );
+      expect(rows[0].n).toBe(0);
+    }
+  });
+
+  it('refuses to create or end an impersonation for someone else', async () => {
+    await expect(
+      asAdmin(first, (c) =>
+        c.query(
+          `INSERT INTO platform_impersonations (admin_id, store_id, reason, expires_at)
+           VALUES ($1, $2, 'forged', now() + interval '1 hour')`,
+          [second, a.storeId],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    const { rowCount } = await asAdmin(first, (c) =>
+      c.query(
+        'UPDATE platform_impersonations SET ended_at = now() WHERE admin_id = $1',
+        [second],
+      ),
+    );
+    expect(rowCount).toBe(0);
+  });
+});

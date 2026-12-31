@@ -166,22 +166,28 @@ export class DrizzlePlatformAdminsRepository extends PlatformAdminsRepository {
       .where(lt(platformSessions.absoluteExpiresAt, new Date()));
   }
 
-  async findActiveImpersonation(
+  /** Impersonations are row-secured: they can only be read as their own admin. */
+  findActiveImpersonation(
     adminId: string,
     storeId: string,
   ): Promise<{ id: string } | null> {
-    const [row] = await this.database.db
-      .select({ id: platformImpersonations.id })
-      .from(platformImpersonations)
-      .where(
-        and(
-          eq(platformImpersonations.adminId, adminId),
-          eq(platformImpersonations.storeId, storeId),
-          isNull(platformImpersonations.endedAt),
-          gte(platformImpersonations.expiresAt, new Date()),
-        ),
-      )
-      .limit(1);
-    return row ?? null;
+    return this.database.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.platform_admin_id', ${adminId}, true)`,
+      );
+      const [row] = await tx
+        .select({ id: platformImpersonations.id })
+        .from(platformImpersonations)
+        .where(
+          and(
+            eq(platformImpersonations.adminId, adminId),
+            eq(platformImpersonations.storeId, storeId),
+            isNull(platformImpersonations.endedAt),
+            gte(platformImpersonations.expiresAt, new Date()),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    });
   }
 }

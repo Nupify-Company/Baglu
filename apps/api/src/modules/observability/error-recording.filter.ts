@@ -20,7 +20,7 @@ export class ErrorRecordingFilter extends BaseExceptionFilter {
         'x-store-id'
       ];
       if (typeof store === 'string' && UUID.test(store)) {
-        this.tracker.record(store.toLowerCase());
+        void this.tracker.record(store.toLowerCase());
       }
     }
     super.catch(exception, host);

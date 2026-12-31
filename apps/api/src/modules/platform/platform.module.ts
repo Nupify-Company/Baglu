@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import { THROTTLER_STORAGE } from '../valkey/valkey.module.js';
 import { AuditQueryService } from '../audit/audit-query.service.js';
 import { Argon2PasswordHasher } from '../auth/argon2-password-hasher.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
@@ -27,13 +28,14 @@ function accountKey(req: Record<string, unknown>): string {
     TenancyModule,
     PlatformSessionModule,
     ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
+      inject: [ConfigService, THROTTLER_STORAGE],
+      useFactory: (config: ConfigService, storage: ThrottlerStorage) => {
         // Tests raise the limits; production keeps them tight.
         const loose =
           config.get('NODE_ENV') === 'test' &&
           process.env.TEST_PLATFORM_LIMIT === undefined;
         return {
+          storage,
           throttlers: [
             { name: 'platform-ip', ttl: 60_000, limit: loose ? 10_000 : 10 },
             {

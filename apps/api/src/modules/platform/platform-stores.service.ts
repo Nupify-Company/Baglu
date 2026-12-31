@@ -228,7 +228,7 @@ export class PlatformStoresService {
     storeId: string,
   ): Promise<StoreHealth> {
     const counts = await this.stores.counts(tx, storeId);
-    const errors = this.errors.summary(storeId);
+    const errors = await this.errors.summary(storeId);
     return {
       ...counts,
       errors: {

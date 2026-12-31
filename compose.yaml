@@ -29,6 +29,28 @@ services:
       - /var/lib/postgresql/data
     healthcheck: *postgres_health
 
+  valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${VALKEY_PORT:-6379}:6379'
+    volumes:
+      - valkey_data:/data
+    healthcheck: &valkey_health
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey-test:
+    profiles: [test]
+    image: valkey/valkey:8
+    ports:
+      - '127.0.0.1:${TEST_VALKEY_PORT:-6380}:6379'
+    tmpfs:
+      - /data
+    healthcheck: *valkey_health
+
   api:
     profiles: [app]
     init: true
@@ -42,11 +64,14 @@ services:
       API_PREFIX: ${API_PREFIX:-api}
       API_VERSION: ${API_VERSION:-1}
       DATABASE_URL: ${DOCKER_DATABASE_URL:-}
+      VALKEY_URL: redis://valkey:6379
       CORS_ORIGINS: ${CORS_ORIGINS-http://localhost:3000,http://localhost:3001}
     ports:
       - '127.0.0.1:${API_PORT:-3002}:3002'
     depends_on:
       postgres:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     healthcheck:
       test:
@@ -182,3 +207,4 @@ services:
 
 volumes:
   postgres_data:
+  valkey_data:

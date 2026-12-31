@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import { THROTTLER_STORAGE } from '../valkey/valkey.module.js';
 import type { Environment } from '../../config/env.validation.js';
 import { CouponsModule } from '../coupons/coupons.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -17,8 +18,12 @@ import { PublicOrdersController } from './public-orders.controller.js';
     CatalogModule,
     CouponsModule,
     ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Environment, true>) => ({
+      inject: [ConfigService, THROTTLER_STORAGE],
+      useFactory: (
+        config: ConfigService<Environment, true>,
+        storage: ThrottlerStorage,
+      ) => ({
+        storage,
         throttlers: [
           {
             name: 'orders-ip',

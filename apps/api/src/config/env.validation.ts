@@ -67,6 +67,9 @@ const envSchema = z.object({
     .trim()
     .url()
     .default('http://localhost:3000/media'),
+  // Shared state across API instances: rate limits and error counts. Unset:
+  // each process keeps its own in memory (fine for one instance).
+  VALKEY_URL: z.url({ protocol: /^rediss?$/, hostname: /.+/ }).optional(),
   // Orders a single address may place per minute through the public storefront.
   ORDER_RATE_LIMIT_PER_MINUTE: z.coerce
     .number()

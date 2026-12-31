@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import { THROTTLER_STORAGE } from '../valkey/valkey.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthController } from './auth.controller.js';
@@ -32,18 +33,22 @@ function loginAccountKey(req: Record<string, unknown>): string {
 @Module({
   imports: [
     UsersModule,
-    ThrottlerModule.forRoot({
-      throttlers: [
-        // Any login attempts from one address.
-        { name: 'login-ip', ttl: LOGIN_WINDOW_MS, limit: 20 },
-        // Repeated guesses against one account from one address.
-        {
-          name: 'login-account',
-          ttl: LOGIN_WINDOW_MS,
-          limit: 5,
-          getTracker: loginAccountKey,
-        },
-      ],
+    ThrottlerModule.forRootAsync({
+      inject: [THROTTLER_STORAGE],
+      useFactory: (storage: ThrottlerStorage) => ({
+        storage,
+        throttlers: [
+          // Any login attempts from one address.
+          { name: 'login-ip', ttl: LOGIN_WINDOW_MS, limit: 20 },
+          // Repeated guesses against one account from one address.
+          {
+            name: 'login-account',
+            ttl: LOGIN_WINDOW_MS,
+            limit: 5,
+            getTracker: loginAccountKey,
+          },
+        ],
+      }),
     }),
   ],
   controllers: [AuthController],

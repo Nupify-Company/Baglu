@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Environment } from '../../config/env.validation.js';
-import { UsersRepository } from '../users/users.repository.js';
+import { UsersRepository } from '../users/repositories/users.repository.js';
 import { PasswordResetNotifier } from './password-reset-notifier.js';
-import { PasswordResetRepository } from './password-reset.repository.js';
+import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { PasswordService } from './password.service.js';
 import { hashToken } from './session.service.js';
 

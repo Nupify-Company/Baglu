@@ -15,7 +15,7 @@ import {
 } from '../tenancy/tenant-database.service.js';
 import type { MemberRole, TenantContext } from '../tenancy/tenant.guard.js';
 import { AuditService } from '../audit/audit.service.js';
-import { findOrCreateUser } from './find-or-create-user.js';
+import { UsersRepository } from '../users/repositories/users.repository.js';
 import {
   MembersRepository,
   type StoreMember,
@@ -31,6 +31,7 @@ export class StoreMembersService {
   constructor(
     private readonly tenants: TenantDatabase,
     private readonly members: MembersRepository,
+    private readonly users: UsersRepository,
     private readonly passwords: PasswordService,
     private readonly passwordReset: PasswordResetService,
     private readonly audit: AuditService,
@@ -59,7 +60,7 @@ export class StoreMembersService {
     const { member, invited } = await this.tenants.run(
       { storeId: actor.storeId },
       async (tx) => {
-        const user = await findOrCreateUser(tx, {
+        const user = await this.users.findOrCreate(tx, {
           name: input.name?.trim() || '',
           email,
           unusablePasswordHash,

@@ -10,12 +10,14 @@ import {
   LoggingPasswordResetNotifier,
   PasswordResetNotifier,
 } from './password-reset-notifier.js';
-import { PasswordResetRepository } from './password-reset.repository.js';
+import { DrizzlePasswordResetRepository } from './repositories/drizzle-password-reset.repository.js';
+import { DrizzleSessionsRepository } from './repositories/drizzle-sessions.repository.js';
+import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { PasswordService } from './password.service.js';
 import { SessionCookies } from './session-cookies.js';
 import { SessionService } from './session.service.js';
-import { SessionsRepository } from './sessions.repository.js';
+import { SessionsRepository } from './repositories/sessions.repository.js';
 
 const LOGIN_WINDOW_MS = 60_000;
 
@@ -48,12 +50,15 @@ function loginAccountKey(req: Record<string, unknown>): string {
     AuthService,
     PasswordService,
     SessionService,
-    SessionsRepository,
+    { provide: SessionsRepository, useClass: DrizzleSessionsRepository },
     SessionCookies,
     OriginGuard,
     LoginOriginGuard,
     PasswordResetService,
-    PasswordResetRepository,
+    {
+      provide: PasswordResetRepository,
+      useClass: DrizzlePasswordResetRepository,
+    },
     { provide: PasswordResetNotifier, useClass: LoggingPasswordResetNotifier },
     // Default deny: every route is private unless it is marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },

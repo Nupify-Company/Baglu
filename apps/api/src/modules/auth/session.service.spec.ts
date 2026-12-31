@@ -5,7 +5,7 @@ import {
   type SessionWithUser,
   type SessionsRepository,
   type TokenRotation,
-} from './sessions.repository.js';
+} from './repositories/sessions.repository.js';
 import { hashToken, SessionService } from './session.service.js';
 
 interface Row extends SessionWithUser {

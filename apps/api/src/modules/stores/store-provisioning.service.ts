@@ -4,17 +4,16 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import {
-  storeMembers,
-  storeSettings,
-  stores,
-} from '../../database/schema/index.js';
 import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
-import { isUniqueViolation } from '../../common/http/db-errors.js';
 import { applyCategoryTemplate } from '../catalog/apply-category-template.js';
-import { findOrCreateUser } from './find-or-create-user.js';
+import { UsersRepository } from '../users/repositories/users.repository.js';
+import { MembersRepository } from './repositories/members.repository.js';
+import {
+  DuplicateStoreSlugError,
+  StoresRepository,
+} from './repositories/stores.repository.js';
 import { isValidSlug } from './slug.js';
 
 export const STORE_TYPES = [
@@ -48,6 +47,9 @@ export interface ProvisionedStore {
 export class StoreProvisioningService {
   constructor(
     private readonly tenants: TenantDatabase,
+    private readonly storeRepo: StoresRepository,
+    private readonly users: UsersRepository,
+    private readonly members: MembersRepository,
     private readonly passwords: PasswordService,
     private readonly passwordReset: PasswordResetService,
   ) {}
@@ -86,28 +88,25 @@ export class StoreProvisioningService {
       // One transaction: the store, its settings, the owner account and the
       // membership exist together or not at all.
       result = await this.tenants.run({ storeId }, async (tx) => {
-        await tx.insert(stores).values({
+        await this.storeRepo.create(tx, {
           id: storeId,
           name: storeName,
           slug,
           storeType: input.storeType,
         });
-        await tx.insert(storeSettings).values({ storeId });
         // Starting categories, option groups and fields for this kind of store.
         await applyCategoryTemplate(tx, storeId, input.storeType);
 
-        const owner = await findOrCreateUser(tx, {
+        const owner = await this.users.findOrCreate(tx, {
           name: ownerName,
           email: ownerEmail,
           unusablePasswordHash: unusableHash,
         });
-        await tx
-          .insert(storeMembers)
-          .values({ storeId, userId: owner.id, role: 'OWNER' });
+        await this.members.add(tx, storeId, owner.id, 'OWNER');
         return { ownerId: owner.id, ownerCreated: owner.created };
       });
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      if (error instanceof DuplicateStoreSlugError) {
         throw new ConflictException('Store slug is already in use');
       }
       throw error;

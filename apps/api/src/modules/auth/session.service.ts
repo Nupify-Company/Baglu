@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from './auth.service.js';
 import {
   SessionsRepository,
   type SessionWithUser,
-} from './sessions.repository.js';
+} from './repositories/sessions.repository.js';
 
 export const INVALID_SESSION_MESSAGE = 'Invalid or expired session';
 

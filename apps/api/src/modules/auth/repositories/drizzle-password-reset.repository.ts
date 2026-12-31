@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
+import { DatabaseService } from '../../../database/database.service.js';
 import {
   passwordResetTokens,
   sessions,
   users,
-} from '../../database/schema/index.js';
+} from '../../../database/schema/index.js';
+
+import { PasswordResetRepository } from './password-reset.repository.js';
 
 @Injectable()
-export class PasswordResetRepository {
-  constructor(private readonly database: DatabaseService) {}
+export class DrizzlePasswordResetRepository extends PasswordResetRepository {
+  constructor(private readonly database: DatabaseService) {
+    super();
+  }
 
   /** Stores a new token and retires any earlier unused one for the user. */
   async create(

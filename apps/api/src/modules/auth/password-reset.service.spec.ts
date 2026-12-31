@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { PasswordResetMessage } from './password-reset-notifier.js';
-import type { PasswordResetRepository } from './password-reset.repository.js';
+import type { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { PasswordService } from './password.service.js';
 import { hashToken } from './session.service.js';
-import type { UsersRepository } from '../users/users.repository.js';
+import type { UsersRepository } from '../users/repositories/users.repository.js';
 
 const user = {
   id: 'u1',
@@ -20,7 +20,9 @@ function build(found: typeof user | undefined | null = user) {
   const sent: PasswordResetMessage[] = [];
   const consume = vi.fn().mockResolvedValue(true);
   const service = new PasswordResetService(
-    { findCredentialsByEmail: async () => found ?? undefined } as unknown as UsersRepository,
+    {
+      findCredentialsByEmail: async () => found ?? undefined,
+    } as unknown as UsersRepository,
     {
       create: async (userId: string, hash: string, expiresAt: Date) => {
         created.push({ userId, hash, expiresAt });

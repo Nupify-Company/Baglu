@@ -1,39 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
-import { sessions, users } from '../../database/schema/index.js';
-
-export interface NewSession {
-  userId: string;
-  accessTokenHash: string;
-  accessExpiresAt: Date;
-  refreshTokenHash: string;
-  refreshExpiresAt: Date;
-  absoluteExpiresAt: Date;
-  userAgent: string | null;
-  ip: string | null;
-}
-
-export interface SessionWithUser {
-  id: string;
-  userId: string;
-  accessExpiresAt: Date;
-  refreshExpiresAt: Date;
-  absoluteExpiresAt: Date;
-  revokedAt: Date | null;
-  userName: string;
-  userEmail: string;
-  userIsActive: boolean;
-}
-
-export interface TokenRotation {
-  accessTokenHash: string;
-  accessExpiresAt: Date;
-  refreshTokenHash: string;
-  refreshExpiresAt: Date;
-  userAgent: string | null;
-  ip: string | null;
-}
+import { DatabaseService } from '../../../database/database.service.js';
+import { sessions, users } from '../../../database/schema/index.js';
+import {
+  type NewSession,
+  SessionsRepository,
+  type SessionWithUser,
+  type TokenRotation,
+} from './sessions.repository.js';
 
 const sessionWithUser = {
   id: sessions.id,
@@ -48,8 +22,10 @@ const sessionWithUser = {
 };
 
 @Injectable()
-export class SessionsRepository {
-  constructor(private readonly database: DatabaseService) {}
+export class DrizzleSessionsRepository extends SessionsRepository {
+  constructor(private readonly database: DatabaseService) {
+    super();
+  }
 
   async create(values: NewSession): Promise<void> {
     await this.database.db.insert(sessions).values(values);

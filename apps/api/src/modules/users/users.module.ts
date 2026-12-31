@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { UsersRepository } from './users.repository.js';
+import { DrizzleUsersRepository } from './repositories/drizzle-users.repository.js';
+import { UsersRepository } from './repositories/users.repository.js';
 
 @Module({
-  providers: [UsersRepository],
+  providers: [{ provide: UsersRepository, useClass: DrizzleUsersRepository }],
   exports: [UsersRepository],
 })
 export class UsersModule {}

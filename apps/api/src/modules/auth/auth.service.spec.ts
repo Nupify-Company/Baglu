@@ -2,7 +2,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import type {
   UserCredentials,
   UsersRepository,
-} from '../users/users.repository.js';
+} from '../users/repositories/users.repository.js';
 import { AuthService, INVALID_CREDENTIALS_MESSAGE } from './auth.service.js';
 import { PasswordService } from './password.service.js';
 

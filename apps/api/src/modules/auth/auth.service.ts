@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { UsersRepository } from '../users/users.repository.js';
+import { UsersRepository } from '../users/repositories/users.repository.js';
 import { PasswordService } from './password.service.js';
 
 /** The only user data that ever leaves the authentication layer. */

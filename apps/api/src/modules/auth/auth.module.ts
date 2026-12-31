@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import { Mailer } from '../mail/mailer.js';
+import type { Environment } from '../../config/env.validation.js';
 import { THROTTLER_STORAGE } from '../valkey/valkey.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthGuard } from './auth.guard.js';
@@ -9,6 +12,7 @@ import { AuthService } from './auth.service.js';
 import { LoginOriginGuard, OriginGuard } from './origin.guard.js';
 import {
   LoggingPasswordResetNotifier,
+  MailPasswordResetNotifier,
   PasswordResetNotifier,
 } from './password-reset-notifier.js';
 import { DrizzlePasswordResetRepository } from './repositories/drizzle-password-reset.repository.js';
@@ -65,7 +69,17 @@ function loginAccountKey(req: Record<string, unknown>): string {
       provide: PasswordResetRepository,
       useClass: DrizzlePasswordResetRepository,
     },
-    { provide: PasswordResetNotifier, useClass: LoggingPasswordResetNotifier },
+    {
+      provide: PasswordResetNotifier,
+      inject: [ConfigService, Mailer],
+      useFactory: (
+        config: ConfigService<Environment, true>,
+        mailer: Mailer,
+      ): PasswordResetNotifier =>
+        config.get('SMTP_URL', { infer: true })
+          ? new MailPasswordResetNotifier(mailer, config)
+          : new LoggingPasswordResetNotifier(config),
+    },
     // Default deny: every route is private unless it is marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

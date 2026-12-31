@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Environment } from '../../config/env.validation.js';
+import { Mailer } from '../mail/mailer.js';
 
 export interface PasswordResetMessage {
   userId: string;
@@ -9,30 +11,67 @@ export interface PasswordResetMessage {
   expiresAt: Date;
 }
 
-/**
- * Delivers the reset token to the user. Swap the provider for a real mail
- * sender once an email service is chosen; the rest of the flow does not change.
- */
+/** Delivers the reset token to the user. */
 export abstract class PasswordResetNotifier {
   abstract send(message: PasswordResetMessage): Promise<void>;
 }
 
 /**
- * Placeholder until email delivery exists. It never writes the token to the log
- * in production, so a reset link cannot be read from log storage.
+ * Sends the reset link by e-mail. The token travels in the fragment (after
+ * the #), which browsers never send to a server, so it stays out of access
+ * logs and Referer headers.
+ */
+@Injectable()
+export class MailPasswordResetNotifier extends PasswordResetNotifier {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly config: ConfigService<Environment, true>,
+  ) {
+    super();
+  }
+
+  send(message: PasswordResetMessage): Promise<void> {
+    const base = this.config
+      .get('ADMIN_APP_URL', { infer: true })
+      .replace(/\/+$/, '');
+    const link = `${base}/reset-password#token=${encodeURIComponent(message.token)}`;
+    const minutes = Math.max(
+      1,
+      Math.round((message.expiresAt.getTime() - Date.now()) / 60_000),
+    );
+    return this.mailer.send({
+      to: message.email,
+      subject: 'Defina sua senha no Baglu',
+      text: [
+        `Olá, ${message.name}.`,
+        '',
+        'Use o link abaixo para definir uma nova senha. Ele vale por ' +
+          `${minutes} minutos e só pode ser usado uma vez:`,
+        '',
+        link,
+        '',
+        'Se você não pediu isso, ignore esta mensagem: nada muda na sua conta.',
+      ].join('\n'),
+    });
+  }
+}
+
+/**
+ * Used while no SMTP server is configured. It logs the token only outside
+ * production, so a reset link cannot be read from production log storage.
  */
 @Injectable()
 export class LoggingPasswordResetNotifier extends PasswordResetNotifier {
   private readonly logger = new Logger('PasswordReset');
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: ConfigService<Environment, true>) {
     super();
   }
 
   send(message: PasswordResetMessage): Promise<void> {
-    if (this.config.get('NODE_ENV') === 'production') {
+    if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
       this.logger.warn(
-        `Reset requested for user ${message.userId}, but no email provider is configured`,
+        `Reset requested for user ${message.userId}, but no SMTP server is configured`,
       );
     } else {
       this.logger.log(

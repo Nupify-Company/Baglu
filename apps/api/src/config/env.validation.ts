@@ -67,6 +67,12 @@ const envSchema = z.object({
     .trim()
     .url()
     .default('http://localhost:3000/media'),
+  // Outgoing e-mail through any SMTP server, e.g. smtps://user:pass@host:465.
+  // Unset: nothing is sent (reset links only appear in development logs).
+  SMTP_URL: z.url({ protocol: /^smtps?$/, hostname: /.+/ }).optional(),
+  MAIL_FROM: z.string().trim().min(3).default('Baglu <no-reply@localhost>'),
+  // Where the admin panel lives; the reset link points here.
+  ADMIN_APP_URL: z.url().default('http://localhost:3001'),
   // Shared state across API instances: rate limits and error counts. Unset:
   // each process keeps its own in memory (fine for one instance).
   VALKEY_URL: z.url({ protocol: /^rediss?$/, hostname: /.+/ }).optional(),

@@ -21,6 +21,8 @@ it('provides typed defaults for local development', () => {
     PASSWORD_RESET_TTL_SECONDS: 3_600,
     STORAGE_LOCAL_DIR: '.storage',
     STORAGE_PUBLIC_URL: 'http://localhost:3000/media',
+    MAIL_FROM: 'Baglu <no-reply@localhost>',
+    ADMIN_APP_URL: 'http://localhost:3001',
   });
 });
 

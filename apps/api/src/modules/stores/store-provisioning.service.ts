@@ -7,7 +7,8 @@ import {
 import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
-import { applyCategoryTemplate } from '../catalog/apply-category-template.js';
+import { categoryTemplateRows } from '../catalog/category-template-rows.js';
+import { CategoriesRepository } from '../catalog/categories/repositories/categories.repository.js';
 import { UsersRepository } from '../users/repositories/users.repository.js';
 import { MembersRepository } from './repositories/members.repository.js';
 import {
@@ -48,6 +49,7 @@ export class StoreProvisioningService {
   constructor(
     private readonly tenants: TenantDatabase,
     private readonly storeRepo: StoresRepository,
+    private readonly categories: CategoriesRepository,
     private readonly users: UsersRepository,
     private readonly members: MembersRepository,
     private readonly passwords: PasswordService,
@@ -95,7 +97,11 @@ export class StoreProvisioningService {
           storeType: input.storeType,
         });
         // Starting categories, option groups and fields for this kind of store.
-        await applyCategoryTemplate(tx, storeId, input.storeType);
+        await this.categories.createMany(
+          tx,
+          storeId,
+          categoryTemplateRows(input.storeType),
+        );
 
         const owner = await this.users.findOrCreate(tx, {
           name: ownerName,

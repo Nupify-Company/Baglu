@@ -6,37 +6,19 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, ne } from 'drizzle-orm';
-import { productImages } from '../../../database/schema/index.js';
 import { ObjectStorage } from '../../storage/object-storage.js';
-import {
-  TenantDatabase,
-  type TenantTransaction,
-} from '../../tenancy/tenant-database.service.js';
+import { TenantDatabase } from '../../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import { lockProduct } from '../product-lookup.js';
+import { ProductsRepository } from '../products/repositories/products.repository.js';
 import type { UpdateImageDto } from './dto/image.dto.js';
 import { detectImage, MAX_IMAGES_PER_PRODUCT } from './image-file.js';
+import {
+  ImagesRepository,
+  type ProductImage,
+} from './repositories/images.repository.js';
 
-export interface ProductImage {
-  id: string;
-  productId: string;
-  url: string;
-  altText: string | null;
-  position: number;
-  isPrimary: boolean;
-  createdAt: Date;
-}
-
-const toImage = (row: typeof productImages.$inferSelect): ProductImage => ({
-  id: row.id,
-  productId: row.productId,
-  url: row.url,
-  altText: row.altText,
-  position: row.position,
-  isPrimary: row.isPrimary,
-  createdAt: row.createdAt,
-});
+export type { ProductImage };
 
 export const TOO_MANY_IMAGES = `A product can have at most ${MAX_IMAGES_PER_PRODUCT} images`;
 
@@ -46,13 +28,15 @@ export class ImagesService {
 
   constructor(
     private readonly tenants: TenantDatabase,
+    private readonly images: ImagesRepository,
+    private readonly products: ProductsRepository,
     private readonly storage: ObjectStorage,
   ) {}
 
   list(tenant: TenantContext, productId: string): Promise<ProductImage[]> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
-      return this.load(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
+      return this.images.list(tx, tenant.storeId, productId);
     });
   }
 
@@ -71,25 +55,20 @@ export class ImagesService {
     await this.storage.put(key, data, image.contentType);
     try {
       return await this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-        await lockProduct(tx, tenant.storeId, productId);
-        const existing = await this.load(tx, tenant.storeId, productId);
+        await lockProduct(this.products, tx, tenant.storeId, productId);
+        const existing = await this.images.list(tx, tenant.storeId, productId);
         if (existing.length >= MAX_IMAGES_PER_PRODUCT) {
           throw new ConflictException(TOO_MANY_IMAGES);
         }
-        const [created] = await tx
-          .insert(productImages)
-          .values({
-            storeId: tenant.storeId,
-            productId,
-            storageKey: key,
-            url: this.storage.urlFor(key),
-            altText: altText?.trim() || null,
-            position: existing.length,
-            isPrimary: existing.length === 0,
-            sizeBytes: data.length,
-          })
-          .returning();
-        return toImage(created!);
+        return this.images.add(tx, tenant.storeId, {
+          productId,
+          storageKey: key,
+          url: this.storage.urlFor(key),
+          altText: altText?.trim() || null,
+          position: existing.length,
+          isPrimary: existing.length === 0,
+          sizeBytes: data.length,
+        });
       });
     } catch (error) {
       // The row was not saved, so do not leave the file behind.
@@ -114,30 +93,17 @@ export class ImagesService {
       );
     }
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
-      const [image] = await tx
-        .select()
-        .from(productImages)
-        .where(this.where(tenant.storeId, productId, imageId))
-        .limit(1);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
+      const image = await this.images.find(
+        tx,
+        tenant.storeId,
+        productId,
+        imageId,
+      );
       if (!image) throw new NotFoundException('Image not found');
 
       if (dto.isPrimary) {
-        // The partial unique index allows one primary: release before taking.
-        await tx
-          .update(productImages)
-          .set({ isPrimary: false })
-          .where(
-            and(
-              eq(productImages.storeId, tenant.storeId),
-              eq(productImages.productId, productId),
-              ne(productImages.id, imageId),
-            ),
-          );
-        await tx
-          .update(productImages)
-          .set({ isPrimary: true })
-          .where(this.where(tenant.storeId, productId, imageId));
+        await this.images.makePrimary(tx, tenant.storeId, productId, imageId);
       }
       const changes = {
         ...(dto.altText !== undefined && {
@@ -146,12 +112,15 @@ export class ImagesService {
         ...(dto.position !== undefined && { position: dto.position }),
       };
       if (Object.keys(changes).length > 0) {
-        await tx
-          .update(productImages)
-          .set(changes)
-          .where(this.where(tenant.storeId, productId, imageId));
+        await this.images.update(
+          tx,
+          tenant.storeId,
+          productId,
+          imageId,
+          changes,
+        );
       }
-      return this.load(tx, tenant.storeId, productId);
+      return this.images.list(tx, tenant.storeId, productId);
     });
   }
 
@@ -161,8 +130,8 @@ export class ImagesService {
     imageIds: string[],
   ): Promise<ProductImage[]> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
-      const current = await this.load(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
+      const current = await this.images.list(tx, tenant.storeId, productId);
       const wanted = new Set(imageIds);
       if (
         wanted.size !== imageIds.length ||
@@ -174,12 +143,11 @@ export class ImagesService {
         );
       }
       for (const [position, id] of imageIds.entries()) {
-        await tx
-          .update(productImages)
-          .set({ position })
-          .where(this.where(tenant.storeId, productId, id));
+        await this.images.update(tx, tenant.storeId, productId, id, {
+          position,
+        });
       }
-      return this.load(tx, tenant.storeId, productId);
+      return this.images.list(tx, tenant.storeId, productId);
     });
   }
 
@@ -191,35 +159,18 @@ export class ImagesService {
     const key = await this.tenants.run(
       { storeId: tenant.storeId },
       async (tx) => {
-        await lockProduct(tx, tenant.storeId, productId);
-        const [image] = await tx
-          .select()
-          .from(productImages)
-          .where(this.where(tenant.storeId, productId, imageId))
-          .limit(1);
+        await lockProduct(this.products, tx, tenant.storeId, productId);
+        const image = await this.images.find(
+          tx,
+          tenant.storeId,
+          productId,
+          imageId,
+        );
         if (!image) throw new NotFoundException('Image not found');
-        await tx
-          .delete(productImages)
-          .where(this.where(tenant.storeId, productId, imageId));
+        await this.images.delete(tx, tenant.storeId, productId, imageId);
+        // The first remaining image takes over as the primary one.
         if (image.isPrimary) {
-          // The first remaining image takes over as the primary one.
-          const [next] = await tx
-            .select({ id: productImages.id })
-            .from(productImages)
-            .where(
-              and(
-                eq(productImages.storeId, tenant.storeId),
-                eq(productImages.productId, productId),
-              ),
-            )
-            .orderBy(asc(productImages.position), asc(productImages.createdAt))
-            .limit(1);
-          if (next) {
-            await tx
-              .update(productImages)
-              .set({ isPrimary: true })
-              .where(this.where(tenant.storeId, productId, next.id));
-          }
+          await this.images.promoteFirst(tx, tenant.storeId, productId);
         }
         return image.storageKey;
       },
@@ -227,31 +178,5 @@ export class ImagesService {
     await this.storage.delete(key).catch((cause: unknown) => {
       this.logger.warn(`Could not remove file ${key}: ${String(cause)}`);
     });
-  }
-
-  private where(storeId: string, productId: string, imageId: string) {
-    return and(
-      eq(productImages.storeId, storeId),
-      eq(productImages.productId, productId),
-      eq(productImages.id, imageId),
-    );
-  }
-
-  private async load(
-    tx: TenantTransaction,
-    storeId: string,
-    productId: string,
-  ): Promise<ProductImage[]> {
-    const rows = await tx
-      .select()
-      .from(productImages)
-      .where(
-        and(
-          eq(productImages.storeId, storeId),
-          eq(productImages.productId, productId),
-        ),
-      )
-      .orderBy(asc(productImages.position), asc(productImages.createdAt));
-    return rows.map(toImage);
   }
 }

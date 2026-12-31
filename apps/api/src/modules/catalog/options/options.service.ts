@@ -1,42 +1,31 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { isUniqueViolation } from '../../../common/http/db-errors.js';
-import {
-  productOptionGroups,
-  productOptionValues,
-  productVariants,
-  variantOptions,
-} from '../../../database/schema/index.js';
 import {
   TenantDatabase,
   type TenantTransaction,
 } from '../../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import { lockProduct } from '../product-lookup.js';
+import { ProductsRepository } from '../products/repositories/products.repository.js';
+import { VariantsRepository } from '../variants/repositories/variants.repository.js';
 import type {
   CreateOptionGroupDto,
   CreateOptionValueDto,
   UpdateOptionGroupDto,
 } from './dto/option.dto.js';
 import { normalizeOptionValue } from './option-values.js';
+import {
+  DuplicateOptionGroupNameError,
+  DuplicateOptionValueError,
+  type OptionGroup,
+  type OptionValue,
+  OptionsRepository,
+} from './repositories/options.repository.js';
 
-export interface OptionValue {
-  id: string;
-  value: string;
-  position: number;
-}
-export interface OptionGroup {
-  id: string;
-  name: string;
-  kind: 'GENERIC' | 'SIZE_BR';
-  position: number;
-  values: OptionValue[];
-}
+export type { OptionGroup, OptionValue };
 
 export const GROUP_NAME_TAKEN =
   'This product already has an option with that name';
@@ -45,11 +34,16 @@ export const HAS_VARIANTS = 'Remove the variants that use this option first';
 
 @Injectable()
 export class OptionsService {
-  constructor(private readonly tenants: TenantDatabase) {}
+  constructor(
+    private readonly tenants: TenantDatabase,
+    private readonly options: OptionsRepository,
+    private readonly products: ProductsRepository,
+    private readonly variants: VariantsRepository,
+  ) {}
 
   list(tenant: TenantContext, productId: string): Promise<OptionGroup[]> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await this.ensureProduct(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
       return this.loadGroups(tx, tenant.storeId, productId);
     });
   }
@@ -68,32 +62,24 @@ export class OptionsService {
         }),
       ).values(),
     ];
-    return this.guarded(VALUE_TAKEN, GROUP_NAME_TAKEN, () =>
+    return this.guarded(() =>
       this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-        await lockProduct(tx, tenant.storeId, productId);
+        await lockProduct(this.products, tx, tenant.storeId, productId);
         await this.makeRoomForOptions(tx, tenant.storeId, productId);
-        const [group] = await tx
-          .insert(productOptionGroups)
-          .values({
-            storeId: tenant.storeId,
-            productId,
-            name: dto.name.trim(),
-            kind,
-            position: dto.position,
-          })
-          .returning();
-        if (values.length > 0) {
-          await tx.insert(productOptionValues).values(
-            values.map((value, position) => ({
-              storeId: tenant.storeId,
-              groupId: group!.id,
-              value,
-              position,
-            })),
-          );
-        }
+        const groupId = await this.options.createGroup(tx, tenant.storeId, {
+          productId,
+          name: dto.name.trim(),
+          kind,
+          position: dto.position,
+        });
+        await this.options.addValues(
+          tx,
+          tenant.storeId,
+          groupId,
+          values.map((value, position) => ({ value, position })),
+        );
         const groups = await this.loadGroups(tx, tenant.storeId, productId);
-        return groups.find((g) => g.id === group!.id)!;
+        return groups.find((g) => g.id === groupId)!;
       }),
     );
   }
@@ -104,21 +90,22 @@ export class OptionsService {
     groupId: string,
     dto: UpdateOptionGroupDto,
   ): Promise<OptionGroup> {
-    return this.guarded(VALUE_TAKEN, GROUP_NAME_TAKEN, () =>
+    return this.guarded(() =>
       this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-        await lockProduct(tx, tenant.storeId, productId);
+        await lockProduct(this.products, tx, tenant.storeId, productId);
         const changes = {
           ...(dto.name !== undefined && { name: dto.name.trim() }),
           ...(dto.position !== undefined && { position: dto.position }),
         };
         if (Object.keys(changes).length > 0) {
-          const updated = await tx
-            .update(productOptionGroups)
-            .set(changes)
-            .where(this.groupWhere(tenant.storeId, productId, groupId))
-            .returning({ id: productOptionGroups.id });
-          if (updated.length === 0)
-            throw new NotFoundException('Option not found');
+          const found = await this.options.updateGroup(
+            tx,
+            tenant.storeId,
+            productId,
+            groupId,
+            changes,
+          );
+          if (!found) throw new NotFoundException('Option not found');
         }
         const groups = await this.loadGroups(tx, tenant.storeId, productId);
         const group = groups.find((g) => g.id === groupId);
@@ -134,22 +121,12 @@ export class OptionsService {
     groupId: string,
   ): Promise<void> {
     await this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
       await this.requireGroup(tx, tenant.storeId, productId, groupId);
-      if (await this.groupIsUsed(tx, tenant.storeId, groupId)) {
+      if (await this.options.groupIsUsed(tx, tenant.storeId, groupId)) {
         throw new ConflictException(HAS_VARIANTS);
       }
-      await tx
-        .delete(productOptionValues)
-        .where(
-          and(
-            eq(productOptionValues.storeId, tenant.storeId),
-            eq(productOptionValues.groupId, groupId),
-          ),
-        );
-      await tx
-        .delete(productOptionGroups)
-        .where(this.groupWhere(tenant.storeId, productId, groupId));
+      await this.options.deleteGroup(tx, tenant.storeId, productId, groupId);
     });
   }
 
@@ -159,9 +136,9 @@ export class OptionsService {
     groupId: string,
     dto: CreateOptionValueDto,
   ): Promise<OptionGroup> {
-    return this.guarded(VALUE_TAKEN, GROUP_NAME_TAKEN, () =>
+    return this.guarded(() =>
       this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-        await lockProduct(tx, tenant.storeId, productId);
+        await lockProduct(this.products, tx, tenant.storeId, productId);
         const group = await this.requireGroup(
           tx,
           tenant.storeId,
@@ -169,12 +146,9 @@ export class OptionsService {
           groupId,
         );
         const value = normalizeOptionValue(group.kind, dto.value);
-        await tx.insert(productOptionValues).values({
-          storeId: tenant.storeId,
-          groupId,
-          value,
-          position: dto.position,
-        });
+        await this.options.addValues(tx, tenant.storeId, groupId, [
+          { value, position: dto.position },
+        ]);
         const groups = await this.loadGroups(tx, tenant.storeId, productId);
         return groups.find((g) => g.id === groupId)!;
       }),
@@ -188,32 +162,27 @@ export class OptionsService {
     valueId: string,
   ): Promise<void> {
     await this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
       await this.requireGroup(tx, tenant.storeId, productId, groupId);
-      const [used] = await tx
-        .select({ id: variantOptions.variantId })
-        .from(variantOptions)
-        .where(
-          and(
-            eq(variantOptions.storeId, tenant.storeId),
-            eq(variantOptions.optionValueId, valueId),
-          ),
-        )
-        .limit(1);
-      if (used) throw new ConflictException(HAS_VARIANTS);
-      const deleted = await tx
-        .delete(productOptionValues)
-        .where(
-          and(
-            eq(productOptionValues.storeId, tenant.storeId),
-            eq(productOptionValues.groupId, groupId),
-            eq(productOptionValues.id, valueId),
-          ),
-        )
-        .returning({ id: productOptionValues.id });
-      if (deleted.length === 0)
-        throw new NotFoundException('Option value not found');
+      if (await this.options.valueIsUsed(tx, tenant.storeId, valueId)) {
+        throw new ConflictException(HAS_VARIANTS);
+      }
+      const deleted = await this.options.deleteValue(
+        tx,
+        tenant.storeId,
+        groupId,
+        valueId,
+      );
+      if (!deleted) throw new NotFoundException('Option value not found');
     });
+  }
+
+  loadGroups(
+    tx: TenantTransaction,
+    storeId: string,
+    productId: string,
+  ): Promise<OptionGroup[]> {
+    return this.options.listGroups(tx, storeId, productId);
   }
 
   /**
@@ -227,44 +196,20 @@ export class OptionsService {
     storeId: string,
     productId: string,
   ): Promise<void> {
-    const variants = await tx
-      .select({
-        id: productVariants.id,
-        combinationKey: productVariants.combinationKey,
-        stock: productVariants.stockQuantity,
-      })
-      .from(productVariants)
-      .where(
-        and(
-          eq(productVariants.storeId, storeId),
-          eq(productVariants.productId, productId),
-        ),
-      );
+    const variants = await this.options.variantSummaries(
+      tx,
+      storeId,
+      productId,
+    );
     if (variants.length === 0) return;
     const [only] = variants;
     const untouched =
       variants.length === 1 && only!.combinationKey === '' && only!.stock === 0;
     if (!untouched) throw new ConflictException(HAS_VARIANTS);
-    const moved = await tx.execute(
-      sql`SELECT 1 FROM inventory_movements WHERE store_id = ${storeId} AND variant_id = ${only!.id} LIMIT 1`,
-    );
-    if (moved.rows.length > 0) throw new ConflictException(HAS_VARIANTS);
-    await tx
-      .delete(productVariants)
-      .where(
-        and(
-          eq(productVariants.storeId, storeId),
-          eq(productVariants.id, only!.id),
-        ),
-      );
-  }
-
-  private groupWhere(storeId: string, productId: string, groupId: string) {
-    return and(
-      eq(productOptionGroups.storeId, storeId),
-      eq(productOptionGroups.productId, productId),
-      eq(productOptionGroups.id, groupId),
-    );
+    if (await this.variants.hasStockMovements(tx, storeId, only!.id)) {
+      throw new ConflictException(HAS_VARIANTS);
+    }
+    await this.variants.delete(tx, storeId, productId, only!.id);
   }
 
   private async requireGroup(
@@ -273,104 +218,19 @@ export class OptionsService {
     productId: string,
     groupId: string,
   ) {
-    const [group] = await tx
-      .select()
-      .from(productOptionGroups)
-      .where(this.groupWhere(storeId, productId, groupId))
-      .limit(1);
+    const group = await this.options.findGroup(tx, storeId, productId, groupId);
     if (!group) throw new NotFoundException('Option not found');
     return group;
   }
 
-  private async groupIsUsed(
-    tx: TenantTransaction,
-    storeId: string,
-    groupId: string,
-  ): Promise<boolean> {
-    const [used] = await tx
-      .select({ id: variantOptions.variantId })
-      .from(variantOptions)
-      .where(
-        and(
-          eq(variantOptions.storeId, storeId),
-          eq(variantOptions.groupId, groupId),
-        ),
-      )
-      .limit(1);
-    return Boolean(used);
-  }
-
-  private async ensureProduct(
-    tx: TenantTransaction,
-    storeId: string,
-    productId: string,
-  ): Promise<void> {
-    await lockProduct(tx, storeId, productId);
-  }
-
-  async loadGroups(
-    tx: TenantTransaction,
-    storeId: string,
-    productId: string,
-  ): Promise<OptionGroup[]> {
-    const groups = await tx
-      .select()
-      .from(productOptionGroups)
-      .where(
-        and(
-          eq(productOptionGroups.storeId, storeId),
-          eq(productOptionGroups.productId, productId),
-        ),
-      )
-      .orderBy(
-        asc(productOptionGroups.position),
-        asc(productOptionGroups.name),
-      );
-    if (groups.length === 0) return [];
-    const values = await tx
-      .select()
-      .from(productOptionValues)
-      .where(
-        and(
-          eq(productOptionValues.storeId, storeId),
-          inArray(
-            productOptionValues.groupId,
-            groups.map((g) => g.id),
-          ),
-        ),
-      )
-      .orderBy(
-        asc(productOptionValues.position),
-        asc(productOptionValues.value),
-      );
-    return groups.map((group) => ({
-      id: group.id,
-      name: group.name,
-      kind: group.kind,
-      position: group.position,
-      values: values
-        .filter((v) => v.groupId === group.id)
-        .map((v) => ({ id: v.id, value: v.value, position: v.position })),
-    }));
-  }
-
-  private async guarded<T>(
-    valueTaken: string,
-    groupTaken: string,
-    work: () => Promise<T>,
-  ): Promise<T> {
+  private async guarded<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (error) {
-      if (isUniqueViolation(error)) {
-        const constraint =
-          (error as { cause?: { constraint?: string } }).cause?.constraint ??
-          '';
-        throw new ConflictException(
-          constraint.includes('value') ? valueTaken : groupTaken,
-        );
-      }
-      if (error instanceof BadRequestException) throw error;
+      if (error instanceof DuplicateOptionValueError)
+        throw new ConflictException(VALUE_TAKEN);
+      if (error instanceof DuplicateOptionGroupNameError)
+        throw new ConflictException(GROUP_NAME_TAKEN);
       throw error;
     }
   }

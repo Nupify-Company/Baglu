@@ -4,19 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import {
-  inventoryMovements,
-  productVariants,
-} from '../../../database/schema/index.js';
 import {
   TenantDatabase,
   type TenantTransaction,
 } from '../../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import { lockProduct } from '../product-lookup.js';
+import { ProductsRepository } from '../products/repositories/products.repository.js';
+import {
+  type MovementResult,
+  type MovementType,
+  StockRepository,
+} from './repositories/stock.repository.js';
 
-export type MovementType = 'IN' | 'OUT' | 'ADJUSTMENT' | 'RETURN';
+export type { MovementResult, MovementType };
 
 export interface StockChange {
   variantId: string;
@@ -28,23 +29,16 @@ export interface StockChange {
   reason?: string;
 }
 
-export interface MovementResult {
-  id: string;
-  variantId: string;
-  type: MovementType;
-  quantityDelta: number;
-  previousQuantity: number;
-  newQuantity: number;
-  reason: string | null;
-  createdAt: Date;
-}
-
 export const INSUFFICIENT_STOCK = 'Insufficient stock';
 export const MAX_STOCK_QUANTITY = 1_000_000;
 
 @Injectable()
 export class StockService {
-  constructor(private readonly tenants: TenantDatabase) {}
+  constructor(
+    private readonly tenants: TenantDatabase,
+    private readonly stock: StockRepository,
+    private readonly products: ProductsRepository,
+  ) {}
 
   /** Standalone movement, in its own transaction. */
   move(
@@ -53,7 +47,7 @@ export class StockService {
     change: StockChange,
   ): Promise<MovementResult> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      await lockProduct(tx, tenant.storeId, productId);
+      await lockProduct(this.products, tx, tenant.storeId, productId);
       return this.apply(tx, tenant, change);
     });
   }
@@ -71,20 +65,14 @@ export class StockService {
     actor: { storeId: string; userId: string },
     change: StockChange,
   ): Promise<MovementResult> {
-    const [variant] = await tx
-      .select({ stock: productVariants.stockQuantity })
-      .from(productVariants)
-      .where(
-        and(
-          eq(productVariants.storeId, actor.storeId),
-          eq(productVariants.id, change.variantId),
-        ),
-      )
-      .for('update')
-      .limit(1);
-    if (!variant) throw new NotFoundException('Variant not found');
+    const previous = await this.stock.lockBalance(
+      tx,
+      actor.storeId,
+      change.variantId,
+    );
+    if (previous === undefined)
+      throw new NotFoundException('Variant not found');
 
-    const previous = variant.stock;
     const delta = this.delta(previous, change);
     const next = previous + delta;
     if (next < 0) throw new ConflictException(INSUFFICIENT_STOCK);
@@ -94,38 +82,16 @@ export class StockService {
       );
     }
 
-    await tx
-      .update(productVariants)
-      .set({ stockQuantity: next })
-      .where(
-        and(
-          eq(productVariants.storeId, actor.storeId),
-          eq(productVariants.id, change.variantId),
-        ),
-      );
-    const [movement] = await tx
-      .insert(inventoryMovements)
-      .values({
-        storeId: actor.storeId,
-        variantId: change.variantId,
-        userId: actor.userId,
-        type: change.type,
-        quantityDelta: delta,
-        previousQuantity: previous,
-        newQuantity: next,
-        reason: change.reason?.trim() || null,
-      })
-      .returning();
-    return {
-      id: movement!.id,
-      variantId: movement!.variantId,
-      type: movement!.type,
-      quantityDelta: movement!.quantityDelta,
-      previousQuantity: movement!.previousQuantity,
-      newQuantity: movement!.newQuantity,
-      reason: movement!.reason,
-      createdAt: movement!.createdAt,
-    };
+    await this.stock.setBalance(tx, actor.storeId, change.variantId, next);
+    return this.stock.recordMovement(tx, actor.storeId, {
+      variantId: change.variantId,
+      userId: actor.userId,
+      type: change.type,
+      quantityDelta: delta,
+      previousQuantity: previous,
+      newQuantity: next,
+      reason: change.reason?.trim() || null,
+    });
   }
 
   private delta(previous: number, change: StockChange): number {

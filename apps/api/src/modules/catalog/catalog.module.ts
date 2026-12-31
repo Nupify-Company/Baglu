@@ -2,6 +2,18 @@ import { Module } from '@nestjs/common';
 import { TenancyModule } from '../tenancy/tenancy.module.js';
 import { CategoriesController } from './categories/categories.controller.js';
 import { CategoriesService } from './categories/categories.service.js';
+import { CategoriesRepository } from './categories/repositories/categories.repository.js';
+import { DrizzleCategoriesRepository } from './categories/repositories/drizzle-categories.repository.js';
+import { OptionsRepository } from './options/repositories/options.repository.js';
+import { DrizzleOptionsRepository } from './options/repositories/drizzle-options.repository.js';
+import { VariantsRepository } from './variants/repositories/variants.repository.js';
+import { DrizzleVariantsRepository } from './variants/repositories/drizzle-variants.repository.js';
+import { StockRepository } from './stock/repositories/stock.repository.js';
+import { DrizzleStockRepository } from './stock/repositories/drizzle-stock.repository.js';
+import { ProductsRepository } from './products/repositories/products.repository.js';
+import { DrizzleProductsRepository } from './products/repositories/drizzle-products.repository.js';
+import { ImagesRepository } from './images/repositories/images.repository.js';
+import { DrizzleImagesRepository } from './images/repositories/drizzle-images.repository.js';
 import { ImagesController } from './images/images.controller.js';
 import { ImagesService } from './images/images.service.js';
 import { OptionsController } from './options/options.controller.js';
@@ -30,6 +42,12 @@ import { ProductsService } from './products/products.service.js';
     PublicCatalogController,
   ],
   providers: [
+    { provide: CategoriesRepository, useClass: DrizzleCategoriesRepository },
+    { provide: OptionsRepository, useClass: DrizzleOptionsRepository },
+    { provide: VariantsRepository, useClass: DrizzleVariantsRepository },
+    { provide: StockRepository, useClass: DrizzleStockRepository },
+    { provide: ImagesRepository, useClass: DrizzleImagesRepository },
+    { provide: ProductsRepository, useClass: DrizzleProductsRepository },
     CategoriesService,
     ProductsService,
     OptionsService,
@@ -39,6 +57,11 @@ import { ProductsService } from './products/products.service.js';
     StockHistoryService,
     PublicCatalogService,
   ],
-  exports: [CategoriesService, ProductsService, StockService],
+  exports: [
+    CategoriesService,
+    CategoriesRepository,
+    ProductsService,
+    StockService,
+  ],
 })
 export class CatalogModule {}

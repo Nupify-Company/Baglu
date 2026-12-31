@@ -63,6 +63,13 @@ const envSchema = z.object({
     .trim()
     .url()
     .default('http://localhost:3000/media'),
+  // Orders a single address may place per minute through the public storefront.
+  ORDER_RATE_LIMIT_PER_MINUTE: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10_000)
+    .default(10),
   PASSWORD_RESET_TTL_SECONDS: z.coerce
     .number()
     .int()

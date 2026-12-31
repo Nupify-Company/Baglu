@@ -46,6 +46,10 @@ export class Harness {
     vi.stubEnv('CORS_ORIGINS', ORIGIN);
     vi.stubEnv('STORAGE_LOCAL_DIR', mkdtempSync(join(tmpdir(), 'baglu-test-')));
     vi.stubEnv('STORAGE_PUBLIC_URL', 'http://media.test');
+    vi.stubEnv(
+      'ORDER_RATE_LIMIT_PER_MINUTE',
+      process.env.TEST_ORDER_LIMIT ?? '10000',
+    );
     const { AppModule } = await import('../../src/app.module.js');
     let builder = Test.createTestingModule({ imports: [AppModule] });
     if (customize) builder = customize(builder);
@@ -128,6 +132,10 @@ export class Harness {
       await this.app?.close();
       // Deleting stores cascades nothing, so children go first.
       for (const table of [
+        'order_status_history',
+        'order_items',
+        'orders',
+        'store_order_counters',
         'inventory_movements',
         'variant_options',
         'product_images',

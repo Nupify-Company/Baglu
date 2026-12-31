@@ -8,6 +8,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { isUniqueViolation } from '../../../common/http/db-errors.js';
 import {
   inventoryMovements,
+  orderItems,
   productOptionGroups,
   productOptionValues,
   productVariants,
@@ -168,7 +169,17 @@ export class VariantsService {
           ),
         )
         .limit(1);
-      if (history) throw new ConflictException(VARIANT_HAS_HISTORY);
+      const [ordered] = await tx
+        .select({ id: orderItems.id })
+        .from(orderItems)
+        .where(
+          and(
+            eq(orderItems.storeId, tenant.storeId),
+            eq(orderItems.variantId, variantId),
+          ),
+        )
+        .limit(1);
+      if (history || ordered) throw new ConflictException(VARIANT_HAS_HISTORY);
       await tx
         .delete(productVariants)
         .where(this.variantWhere(tenant.storeId, productId, variantId));

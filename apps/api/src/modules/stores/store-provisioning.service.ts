@@ -12,6 +12,7 @@ import {
 import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
+import { isUniqueViolation } from '../../common/http/db-errors.js';
 import { findOrCreateUser } from './find-or-create-user.js';
 import { isValidSlug } from './slug.js';
 
@@ -36,17 +37,6 @@ export interface ProvisionedStore {
   ownerId: string;
   /** False when the owner already had an account and keeps their password. */
   ownerCreated: boolean;
-}
-
-const UNIQUE_VIOLATION = '23505';
-
-function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  while (current && typeof current === 'object') {
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
 }
 
 /**

@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { StoresModule } from './modules/stores/stores.module.js';
@@ -28,6 +29,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
     AuthModule,
     TenancyModule,
     StoresModule,
+    CatalogModule,
     HealthModule,
   ],
   controllers: [AppController],

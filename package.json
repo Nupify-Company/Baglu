@@ -26,5 +26,10 @@
   "devDependencies": {
     "prettier": "^3.10.1",
     "turbo": "^2.11.13"
+  },
+  "pnpm": {
+    "overrides": {
+      "@fastify/static>glob": "^15.0.14"
+    }
   }
 }

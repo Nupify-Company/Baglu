@@ -8,5 +8,5 @@
     "incremental": false,
     "noEmitOnError": true
   },
-  "include": ["src", "scripts/provision-store.ts"]
+  "include": ["src", "scripts/provision-store.ts", "scripts/create-platform-admin.ts"]
 }

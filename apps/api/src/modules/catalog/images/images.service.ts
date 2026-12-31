@@ -86,6 +86,7 @@ export class ImagesService {
             altText: altText?.trim() || null,
             position: existing.length,
             isPrimary: existing.length === 0,
+            sizeBytes: data.length,
           })
           .returning();
         return toImage(created!);

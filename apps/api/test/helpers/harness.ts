@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,8 @@ import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { Pool } from 'pg';
 import { configureApp } from '../../src/configure-app.js';
 import { PasswordService } from '../../src/modules/auth/password.service.js';
+import { PlatformAuthService } from '../../src/modules/platform/platform-auth.service.js';
+import { codeFor, stepAt } from '../../src/modules/platform/totp.js';
 import { openTestDatabase } from '../test-database.js';
 
 export const ORIGIN = 'http://localhost:3001';
@@ -23,6 +25,14 @@ export interface Actor {
   storeId: string;
 }
 
+export interface PlatformActor {
+  id: string;
+  email: string;
+  password: string;
+  secret: string;
+  cookie: string;
+}
+
 /**
  * Boots the real application against the isolated test database and tracks
  * everything it creates so cleanup removes only that data.
@@ -30,6 +40,8 @@ export interface Actor {
 export class Harness {
   readonly storeIds: string[] = [];
   readonly emails: string[] = [];
+  readonly platformEmails: string[] = [];
+  private lastStep = 0;
   private constructor(
     readonly app: NestFastifyApplication,
     readonly pool: Pool,
@@ -44,6 +56,7 @@ export class Harness {
     vi.stubEnv('API_PREFIX', 'api');
     vi.stubEnv('API_VERSION', '1');
     vi.stubEnv('CORS_ORIGINS', ORIGIN);
+    vi.stubEnv('PLATFORM_MFA_KEY', randomBytes(32).toString('base64'));
     vi.stubEnv('STORAGE_LOCAL_DIR', mkdtempSync(join(tmpdir(), 'baglu-test-')));
     vi.stubEnv('STORAGE_PUBLIC_URL', 'http://media.test');
     vi.stubEnv(
@@ -127,8 +140,78 @@ export class Harness {
     });
   }
 
+  /**
+   * An authenticator code nobody has used yet. Each call moves the clock to
+   * the next 30 second step, because a code works only once.
+   */
+  nextCode(secret: string): string {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const step = Math.max(stepAt(Date.now()), this.lastStep + 1);
+    if (step > stepAt(Date.now())) vi.setSystemTime(step * 30_000 + 1_000);
+    this.lastStep = step;
+    return codeFor(secret, step);
+  }
+
+  /** Creates a platform admin through the real enrollment flow and logs in. */
+  async createPlatformAdmin(label = 'ops'): Promise<PlatformActor> {
+    const email = `${label}-${randomUUID()}@baglu.test`;
+    const password = 'a-long-platform-password';
+    const { token } = await this.app
+      .get(PlatformAuthService)
+      .createAdmin(email, `Ops ${label}`);
+    this.platformEmails.push(email);
+    const post = (path: string, payload: unknown) =>
+      this.app.inject({
+        method: 'POST',
+        url: `/api/v1/platform/auth/${path}`,
+        headers: { origin: ORIGIN },
+        payload: payload as Record<string, unknown>,
+      });
+    const enrolled = await post('enroll', { email, token, password });
+    const secret = enrolled.json().secret as string;
+    await post('enroll/confirm', {
+      email,
+      password,
+      code: this.nextCode(secret),
+    });
+    const login = await post('login', {
+      email,
+      password,
+      code: this.nextCode(secret),
+    });
+    const {
+      rows: [row],
+    } = await this.pool.query(
+      'SELECT id FROM platform_admins WHERE email = $1',
+      [email],
+    );
+    return {
+      id: row.id,
+      email,
+      password,
+      secret,
+      cookie: login.cookies.find((c) => c.name === 'baglu_pt')!.value,
+    };
+  }
+
+  platform(
+    admin: Pick<PlatformActor, 'cookie'>,
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    payload?: unknown,
+  ) {
+    return this.app.inject({
+      method,
+      url: `/api/v1/platform${path}`,
+      headers: { origin: ORIGIN },
+      cookies: { baglu_pt: admin.cookie },
+      payload: payload as Record<string, unknown> | undefined,
+    });
+  }
+
   async stop(): Promise<void> {
     try {
+      vi.useRealTimers();
       await this.app?.close();
       // Deleting stores cascades nothing, so children go first.
       for (const table of [
@@ -154,6 +237,18 @@ export class Harness {
           this.storeIds,
         ]);
       }
+      await this.pool.query(
+        'DELETE FROM platform_impersonations WHERE store_id = ANY($1)',
+        [this.storeIds],
+      );
+      await this.pool.query(
+        'DELETE FROM platform_sessions WHERE admin_id IN (SELECT id FROM platform_admins WHERE email = ANY($1))',
+        [this.platformEmails],
+      );
+      await this.pool.query(
+        'DELETE FROM platform_admins WHERE email = ANY($1)',
+        [this.platformEmails],
+      );
       await this.pool.query('DELETE FROM stores WHERE id = ANY($1)', [
         this.storeIds,
       ]);

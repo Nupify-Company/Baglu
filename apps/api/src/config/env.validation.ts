@@ -70,6 +70,16 @@ const envSchema = z.object({
     .min(1)
     .max(10_000)
     .default(10),
+  // 32 random bytes, base64. Encrypts the platform team's authenticator
+  // secrets. Without it the platform panel API is switched off.
+  PLATFORM_MFA_KEY: z
+    .string()
+    .trim()
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === 32,
+      'Expected 32 bytes encoded as base64',
+    )
+    .optional(),
   PASSWORD_RESET_TTL_SECONDS: z.coerce
     .number()
     .int()

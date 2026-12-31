@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { TENANT_SCOPED_KEY } from '../../common/decorators/tenant-scoped.decorator.js';
 import { stores, storeMembers } from '../../database/schema/index.js';
+import { PlatformSessionService } from '../platform/platform-session.service.js';
 import { TenantDatabase } from './tenant-database.service.js';
 
 export type MemberRole = (typeof storeMembers.$inferSelect)['role'];
@@ -28,6 +29,7 @@ declare module 'fastify' {
   }
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD']);
 export const STORE_HEADER = 'x-store-id';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +38,7 @@ export class TenantGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly tenants: TenantDatabase,
+    private readonly platformSessions: PlatformSessionService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -48,7 +51,7 @@ export class TenantGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const auth = request.auth;
     // Authentication comes first; never trust a tenant without a user.
-    if (!auth) throw new UnauthorizedException('Authentication required');
+    if (!auth) return this.impersonate(request);
 
     const requested = request.headers[STORE_HEADER];
     if (typeof requested !== 'string' || !requested) {
@@ -86,6 +89,31 @@ export class TenantGuard implements CanActivate {
       userId: auth.user.id,
       role: membership.role,
     };
+    return true;
+  }
+
+  /**
+   * A platform admin with a running impersonation may read one store. Only
+   * safe methods get here (AuthGuard), and the role is the least that can read.
+   */
+  private async impersonate(request: FastifyRequest): Promise<boolean> {
+    const token = request.cookies.baglu_pt;
+    if (!token || !SAFE_METHODS.has(request.method)) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    const requested = request.headers[STORE_HEADER];
+    if (typeof requested !== 'string' || !UUID.test(requested)) {
+      throw new BadRequestException('X-Store-Id must be a UUID');
+    }
+    const admin = await this.platformSessions.validate(token);
+    const storeId = requested.toLowerCase();
+    if (
+      !admin ||
+      !(await this.platformSessions.activeImpersonation(admin.adminId, storeId))
+    ) {
+      throw new ForbiddenException('Store access denied');
+    }
+    request.tenant = { storeId, userId: admin.adminId, role: 'STAFF' };
     return true;
   }
 }

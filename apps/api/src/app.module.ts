@@ -7,6 +7,9 @@ import { AppService } from './app.service.js';
 
 import { validateEnv } from './config/env.validation.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { ObservabilityModule } from './modules/observability/observability.module.js';
+import { PlatformModule } from './modules/platform/platform.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
@@ -30,6 +33,8 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
       validate: validateEnv,
     }),
     DatabaseModule,
+    AuditModule,
+    ObservabilityModule,
     StorageModule,
     AuthModule,
     TenancyModule,
@@ -39,6 +44,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
     SettingsModule,
     CouponsModule,
     OrdersModule,
+    PlatformModule,
     HealthModule,
   ],
   controllers: [AppController],

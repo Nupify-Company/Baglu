@@ -11,6 +11,8 @@ export type TenantTransaction = Parameters<
 export interface TenantScope {
   storeId?: string;
   userId?: string;
+  /** Cross-store access for the platform team. Never set from a request. */
+  platformAdminId?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +30,7 @@ export class TenantDatabase {
     scope: TenantScope,
     work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
-    for (const value of [scope.storeId, scope.userId]) {
+    for (const value of [scope.storeId, scope.userId, scope.platformAdminId]) {
       if (value !== undefined && !UUID.test(value)) {
         throw new Error('Tenant scope must contain UUIDs');
       }
@@ -36,7 +38,8 @@ export class TenantDatabase {
     return this.database.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT set_config('app.current_store_id', ${scope.storeId ?? ''}, true),
-                   set_config('app.current_user_id', ${scope.userId ?? ''}, true)`,
+                   set_config('app.current_user_id', ${scope.userId ?? ''}, true),
+                   set_config('app.platform_admin_id', ${scope.platformAdminId ?? ''}, true)`,
       );
       return work(tx);
     });

@@ -16,6 +16,7 @@ import {
   type TenantTransaction,
 } from '../tenancy/tenant-database.service.js';
 import type { MemberRole, TenantContext } from '../tenancy/tenant.guard.js';
+import { AuditService } from '../audit/audit.service.js';
 import { findOrCreateUser } from './find-or-create-user.js';
 
 export interface StoreMember {
@@ -36,6 +37,7 @@ export class StoreMembersService {
     private readonly tenants: TenantDatabase,
     private readonly passwords: PasswordService,
     private readonly passwordReset: PasswordResetService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Every query names the store itself: the scope is a second line of defence. */
@@ -89,6 +91,13 @@ export class StoreMembersService {
           userId: user.id,
           role: input.role,
         });
+        await this.audit.recordStoreUser(
+          tx,
+          actor,
+          'member.add',
+          { type: 'user', id: user.id },
+          { role: input.role, newAccount: user.created },
+        );
         const members = await this.selectMembers(tx, actor.storeId);
         return {
           member: members.find((m) => m.userId === user.id)!,
@@ -131,6 +140,13 @@ export class StoreMembersService {
             eq(storeMembers.userId, targetUserId),
           ),
         );
+      await this.audit.recordStoreUser(
+        tx,
+        actor,
+        'member.change_role',
+        { type: 'user', id: targetUserId },
+        { from: target.role, to: newRole },
+      );
       const members = await this.selectMembers(tx, actor.storeId);
       return members.find((m) => m.userId === targetUserId)!;
     });
@@ -154,6 +170,13 @@ export class StoreMembersService {
             eq(storeMembers.userId, targetUserId),
           ),
         );
+      await this.audit.recordStoreUser(
+        tx,
+        actor,
+        leaving ? 'member.leave' : 'member.remove',
+        { type: 'user', id: targetUserId },
+        { role: target.role },
+      );
     });
   }
 

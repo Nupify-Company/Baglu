@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
+import { TENANT_SCOPED_KEY } from '../../common/decorators/tenant-scoped.decorator.js';
 import type { Environment } from '../../config/env.validation.js';
 import { isAllowedOrigin } from './origin.guard.js';
 import { SessionCookies } from './session-cookies.js';
@@ -58,7 +59,22 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const bearer = bearerToken(request);
     const token = bearer ?? this.cookies.accessToken(request);
-    if (!token) throw new UnauthorizedException(AUTH_REQUIRED_MESSAGE);
+    if (!token) {
+      // A platform admin's read-only look into a store arrives with the
+      // platform cookie; TenantGuard checks the impersonation behind it.
+      const scoped = this.reflector.getAllAndOverride<boolean | undefined>(
+        TENANT_SCOPED_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+      if (
+        scoped &&
+        SAFE_METHODS.has(request.method) &&
+        request.cookies.baglu_pt
+      ) {
+        return true;
+      }
+      throw new UnauthorizedException(AUTH_REQUIRED_MESSAGE);
+    }
 
     // Browsers attach cookies by themselves, so a state-changing request that
     // relies on the cookie must come from an allowed Origin (CSRF). A bearer

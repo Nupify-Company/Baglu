@@ -28,6 +28,7 @@ export const productImages = pgTable(
     altText: varchar('alt_text', { length: 255 }),
     position: integer('position').default(0).notNull(),
     isPrimary: boolean('is_primary').default(false).notNull(),
+    sizeBytes: integer('size_bytes').default(0).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .defaultNow()
       .notNull(),

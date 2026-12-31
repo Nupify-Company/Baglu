@@ -121,11 +121,12 @@ async function rejectsConstraint(
   }
 }
 
-it('migrates the isolated database and creates exactly the twenty-one application tables', async () => {
+it('migrates the isolated database and creates exactly the twenty-five application tables', async () => {
   const result = await client?.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
   );
   expect(result?.rows.map(({ tablename }) => tablename)).toEqual([
+    'audit_logs',
     'categories',
     'coupons',
     'inventory_movements',
@@ -133,6 +134,9 @@ it('migrates the isolated database and creates exactly the twenty-one applicatio
     'order_status_history',
     'orders',
     'password_reset_tokens',
+    'platform_admins',
+    'platform_impersonations',
+    'platform_sessions',
     'product_categories',
     'product_images',
     'product_option_groups',

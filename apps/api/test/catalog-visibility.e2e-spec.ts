@@ -434,6 +434,8 @@ describe('the public catalog', () => {
       "SELECT polname FROM pg_policy WHERE polrelid = 'stores'::regclass ORDER BY polname",
     );
     expect(rows.map((r) => r.polname)).toEqual([
+      'stores_platform_read',
+      'stores_platform_update',
       'stores_public_lookup',
       'stores_tenant_isolation',
     ]);

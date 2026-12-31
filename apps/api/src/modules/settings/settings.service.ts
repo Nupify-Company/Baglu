@@ -9,6 +9,7 @@ import {
   storeSettings,
   stores,
 } from '../../database/schema/index.js';
+import { AuditService } from '../audit/audit.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../tenancy/tenant.guard.js';
 import type { UpdateHoursDto, UpdateSettingsDto } from './dto/settings.dto.js';
@@ -102,7 +103,10 @@ export function normalizeHours(input: UpdateHoursDto['days']): OpeningDay[] {
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly tenants: TenantDatabase) {}
+  constructor(
+    private readonly tenants: TenantDatabase,
+    private readonly audit: AuditService,
+  ) {}
 
   get(tenant: TenantContext): Promise<StoreSettings> {
     return this.tenants.run({ storeId: tenant.storeId }, (tx) =>
@@ -138,6 +142,18 @@ export class SettingsService {
             set: { ...settingChanges, updatedAt: sql`now()` },
           });
       }
+      // Only the names of the fields: values may be personal or large.
+      await this.audit.recordStoreUser(
+        tx,
+        tenant,
+        'settings.update',
+        undefined,
+        {
+          fields: Object.keys(dto)
+            .filter((key) => dto[key as keyof UpdateSettingsDto] !== undefined)
+            .sort(),
+        },
+      );
       return this.load(tx, tenant.storeId);
     });
   }
@@ -169,6 +185,7 @@ export class SettingsService {
           target: storeSettings.storeId,
           set: { openingHours: days, updatedAt: sql`now()` },
         });
+      await this.audit.recordStoreUser(tx, tenant, 'settings.hours');
       return { timezone: TIMEZONE, days };
     });
   }

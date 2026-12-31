@@ -15,3 +15,5 @@ export * from './sessions.js';
 export * from './password-reset-tokens.js';
 export * from './orders.js';
 export * from './coupons.js';
+export * from './platform.js';
+export * from './audit-logs.js';

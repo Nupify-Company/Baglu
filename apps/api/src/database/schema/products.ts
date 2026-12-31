@@ -42,6 +42,9 @@ export const products = pgTable(
       .notNull(),
     status: productStatus('status').default('DRAFT').notNull(),
     isFeatured: boolean('is_featured').default(false).notNull(),
+    // Set by the platform team when it takes a product down. While set, the
+    // store cannot publish it again.
+    moderationHold: boolean('moderation_hold').default(false).notNull(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .defaultNow()

@@ -78,6 +78,13 @@
       "when": 1798719448331,
       "tag": "0010_coupons",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798719695799,
+      "tag": "0011_platform_and_audit",
+      "breakpoints": true
     }
   ]
 }

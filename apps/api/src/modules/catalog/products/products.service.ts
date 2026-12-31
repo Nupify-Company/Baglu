@@ -31,6 +31,7 @@ import {
   TenantDatabase,
   type TenantTransaction,
 } from '../../tenancy/tenant-database.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import type { ListProductsQueryDto } from './dto/list-products.dto.js';
 import type { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
@@ -41,6 +42,8 @@ export type Product = ProductRow & { categoryIds: string[] };
 
 export const PRODUCT_SLUG_TAKEN = 'Product slug is already in use';
 export const PRODUCT_SKU_TAKEN = 'Product SKU is already in use';
+export const MODERATION_HOLD =
+  'This product was taken down by the platform and cannot be published';
 export const NOTHING_TO_SELL =
   'Add at least one active variant before publishing';
 export const UNKNOWN_CATEGORY = 'One or more categories do not exist';
@@ -109,7 +112,10 @@ function assertPrice(price: PriceState): void {
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly tenants: TenantDatabase) {}
+  constructor(
+    private readonly tenants: TenantDatabase,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(tenant: TenantContext, dto: CreateProductDto): Promise<Product> {
     const slug = dto.slug ?? slugify(dto.name);
@@ -276,12 +282,15 @@ export class ProductsService {
   ): Promise<Product> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
       const [current] = await tx
-        .select({ id: products.id })
+        .select({ id: products.id, hold: products.moderationHold })
         .from(products)
         .where(this.visible(tenant.storeId, id))
         .for('update')
         .limit(1);
       if (!current) throw new NotFoundException('Product not found');
+      if (status === 'ACTIVE' && current.hold) {
+        throw new ConflictException(MODERATION_HOLD);
+      }
       if (status === 'ACTIVE') {
         const [variant] = await tx
           .select({ id: productVariants.id })
@@ -300,6 +309,13 @@ export class ProductsService {
         .update(products)
         .set({ status, updatedAt: sql`now()` })
         .where(this.visible(tenant.storeId, id));
+      await this.audit.recordStoreUser(
+        tx,
+        tenant,
+        'product.status',
+        { type: 'product', id },
+        { status },
+      );
       return (await this.load(tx, tenant.storeId, id))!;
     });
   }
@@ -341,6 +357,10 @@ export class ProductsService {
           updatedAt: sql`now()`,
         })
         .where(this.visible(tenant.storeId, id));
+      await this.audit.recordStoreUser(tx, tenant, 'product.delete', {
+        type: 'product',
+        id,
+      });
     });
   }
 

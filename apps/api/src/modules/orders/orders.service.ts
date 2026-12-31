@@ -34,6 +34,7 @@ import {
   productOptionGroups,
   productOptionValues,
 } from '../../database/schema/index.js';
+import { AuditService } from '../audit/audit.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../catalog/stock/stock.service.js';
 import {
@@ -133,6 +134,7 @@ export class OrdersService {
     private readonly tenants: TenantDatabase,
     private readonly stock: StockService,
     private readonly coupons: CouponsService,
+    private readonly audit: AuditService,
   ) {}
 
   // ---- public: the shopper places an order -------------------------------
@@ -354,6 +356,13 @@ export class OrdersService {
         changedBy: tenant.userId,
         note: dto.note || null,
       });
+      await this.audit.recordStoreUser(
+        tx,
+        tenant,
+        'order.status',
+        { type: 'order', id },
+        { number: current.number, from, to },
+      );
       return (await this.load(tx, tenant.storeId, id))!;
     });
   }

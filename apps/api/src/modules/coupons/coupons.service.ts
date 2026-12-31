@@ -16,6 +16,7 @@ import {
   type TenantTransaction,
 } from '../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../tenancy/tenant.guard.js';
+import { AuditService } from '../audit/audit.service.js';
 import { discountFor } from './coupon-discount.js';
 import type {
   CreateCouponDto,
@@ -49,7 +50,10 @@ export interface AppliedCoupon {
 
 @Injectable()
 export class CouponsService {
-  constructor(private readonly tenants: TenantDatabase) {}
+  constructor(
+    private readonly tenants: TenantDatabase,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(tenant: TenantContext, dto: CreateCouponDto): Promise<Coupon> {
     this.checkValue(dto.type, dto.value);
@@ -68,6 +72,13 @@ export class CouponsService {
             isActive: dto.isActive ?? true,
           })
           .returning(publicColumns);
+        await this.audit.recordStoreUser(
+          tx,
+          tenant,
+          'coupon.create',
+          { type: 'coupon', id: row!.id },
+          { code: dto.code, type: dto.type, value: dto.value },
+        );
         return row!;
       } catch (error) {
         if (isUniqueViolation(error))
@@ -140,6 +151,17 @@ export class CouponsService {
           })
           .where(and(eq(coupons.storeId, tenant.storeId), eq(coupons.id, id)))
           .returning(publicColumns);
+        await this.audit.recordStoreUser(
+          tx,
+          tenant,
+          'coupon.update',
+          { type: 'coupon', id },
+          {
+            fields: Object.keys(dto)
+              .filter((key) => dto[key as keyof UpdateCouponDto] !== undefined)
+              .sort(),
+          },
+        );
         return row!;
       } catch (error) {
         // maxUses below the uses already made.
@@ -176,6 +198,10 @@ export class CouponsService {
       await tx
         .delete(coupons)
         .where(and(eq(coupons.storeId, tenant.storeId), eq(coupons.id, id)));
+      await this.audit.recordStoreUser(tx, tenant, 'coupon.delete', {
+        type: 'coupon',
+        id,
+      });
     });
   }
 

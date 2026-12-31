@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { PlatformSessionModule } from '../platform/platform-session.module.js';
 import { PermissionGuard } from './permission.guard.js';
 import { TenantDatabase } from './tenant-database.service.js';
 import { TenantGuard } from './tenant.guard.js';
 
 @Module({
+  imports: [PlatformSessionModule],
   providers: [
     TenantDatabase,
     // Runs after AuthGuard (AuthModule is imported first) and fails closed

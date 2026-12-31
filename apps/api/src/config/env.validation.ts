@@ -60,7 +60,20 @@ const envSchema = z.object({
     .min(3_600)
     .max(7_776_000)
     .default(2_592_000),
-  // Where uploads go. Only the local-disk driver exists so far.
+  // Where uploads go: local disk (development) or an S3-compatible bucket
+  // (AWS S3, Cloudflare R2, MinIO). STORAGE_PUBLIC_URL is the public address
+  // of the files in both cases.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  S3_BUCKET: z.string().trim().min(1).optional(),
+  S3_REGION: z.string().trim().min(1).default('auto'),
+  // Leave unset for AWS; set for R2 (https://<account>.r2.cloudflarestorage.com) or MinIO.
+  S3_ENDPOINT: z.url().optional(),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
   STORAGE_LOCAL_DIR: z.string().trim().min(1).default('.storage'),
   STORAGE_PUBLIC_URL: z
     .string()
@@ -119,10 +132,27 @@ const envSchema = z.object({
     .optional(),
 });
 
+const checkedSchema = envSchema.superRefine((env, ctx) => {
+  if (env.STORAGE_DRIVER !== 's3') return;
+  for (const key of [
+    'S3_BUCKET',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+  ] as const) {
+    if (!env[key]) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} is required when STORAGE_DRIVER=s3`,
+      });
+    }
+  }
+});
+
 export type Environment = z.output<typeof envSchema>;
 
 export function validateEnv(config: Record<string, unknown>): Environment {
-  const result = envSchema.safeParse(config);
+  const result = checkedSchema.safeParse(config);
   if (!result.success) {
     const fields = [...new Set(result.error.issues.map(({ path }) => path[0]))];
     throw new Error(`Invalid environment configuration: ${fields.join(', ')}`);

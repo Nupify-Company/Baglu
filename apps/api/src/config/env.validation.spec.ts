@@ -21,6 +21,9 @@ it('provides typed defaults for local development', () => {
     PASSWORD_RESET_TTL_SECONDS: 3_600,
     STORAGE_LOCAL_DIR: '.storage',
     STORAGE_PUBLIC_URL: 'http://localhost:3000/media',
+    STORAGE_DRIVER: 'local',
+    S3_REGION: 'auto',
+    S3_FORCE_PATH_STYLE: false,
     MAIL_FROM: 'Baglu <no-reply@localhost>',
     ADMIN_APP_URL: 'http://localhost:3001',
   });
@@ -57,4 +60,32 @@ it.each([
   expect(() => validateEnv({ DATABASE_URL: databaseUrl, ...override })).toThrow(
     `Invalid environment configuration: ${Object.keys(override)[0]}`,
   );
+});
+
+describe('the S3 storage driver', () => {
+  const base = { DATABASE_URL: databaseUrl, STORAGE_DRIVER: 's3' };
+
+  it('asks for the bucket and the keys', () => {
+    expect(() => validateEnv(base)).toThrow(/S3_BUCKET/);
+    expect(() => validateEnv({ ...base, S3_BUCKET: 'media' })).toThrow(
+      /S3_ACCESS_KEY_ID/,
+    );
+  });
+
+  it('accepts a complete setup', () => {
+    const env = validateEnv({
+      ...base,
+      S3_BUCKET: 'media',
+      S3_ACCESS_KEY_ID: 'id',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      S3_ENDPOINT: 'https://acc.r2.cloudflarestorage.com',
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+    expect(env.S3_FORCE_PATH_STYLE).toBe(true);
+    expect(env.STORAGE_DRIVER).toBe('s3');
+  });
+
+  it('is not needed for local storage', () => {
+    expect(() => validateEnv({ DATABASE_URL: databaseUrl })).not.toThrow();
+  });
 });

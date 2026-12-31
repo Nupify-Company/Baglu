@@ -13,7 +13,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { MAX_IMAGES_PER_PRODUCT } from '../image-file.js';
+import { MAX_IMAGES_PER_PRODUCT } from '../../../storage/image-file.js';
 
 export class UpdateImageDto {
   @ApiPropertyOptional({ nullable: true, maxLength: 255 })

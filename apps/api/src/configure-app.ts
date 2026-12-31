@@ -4,7 +4,7 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { MAX_IMAGE_BYTES } from './modules/catalog/images/image-file.js';
+import { MAX_IMAGE_BYTES } from './modules/storage/image-file.js';
 import type { Environment } from './config/env.validation.js';
 import { TelemetryService } from './modules/observability/telemetry.service.js';
 

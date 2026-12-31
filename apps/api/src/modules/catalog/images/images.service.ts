@@ -12,7 +12,10 @@ import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import { lockProduct } from '../product-lookup.js';
 import { ProductsRepository } from '../products/repositories/products.repository.js';
 import type { UpdateImageDto } from './dto/image.dto.js';
-import { detectImage, MAX_IMAGES_PER_PRODUCT } from './image-file.js';
+import {
+  detectImage,
+  MAX_IMAGES_PER_PRODUCT,
+} from '../../storage/image-file.js';
 import {
   ImagesRepository,
   type ProductImage,

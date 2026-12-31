@@ -8,4 +8,6 @@ export abstract class ObjectStorage {
   abstract delete(key: string): Promise<void>;
   /** Public address of a stored object. */
   abstract urlFor(key: string): string;
+  /** The key of an address this storage produced, or null for any other address. */
+  abstract keyFor(url: string): string | null;
 }

@@ -29,6 +29,8 @@ it('does not limit the private panel routes', async () => {
   const store = await h.createStore('catalog-throttle-panel');
   const owner = await h.createActor(store, 'OWNER');
   for (let i = 0; i < 6; i++) {
-    expect((await h.call(owner, 'GET', '/catalog/categories')).statusCode).toBe(200);
+    expect((await h.call(owner, 'GET', '/catalog/categories')).statusCode).toBe(
+      200,
+    );
   }
 });

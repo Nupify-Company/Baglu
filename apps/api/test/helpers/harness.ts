@@ -134,7 +134,7 @@ export class Harness {
   }
 
   anonymous(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     path: string,
     payload?: unknown,
   ): Promise<LightMyRequestResponse> {

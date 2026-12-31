@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,7 +7,6 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
-  PayloadTooLargeException,
   Patch,
   Post,
   Put,
@@ -19,6 +17,7 @@ import type { FastifyRequest } from 'fastify';
 import { CurrentTenant } from '../../../common/decorators/current-tenant.decorator.js';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator.js';
 import { TenantScoped } from '../../../common/decorators/tenant-scoped.decorator.js';
+import { readImageUpload } from '../../storage/image-upload.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
 import { ReorderImagesDto, UpdateImageDto } from './dto/image.dto.js';
 import { type ProductImage, ImagesService } from './images.service.js';
@@ -50,28 +49,8 @@ export class ImagesController {
     @Param('productId', ParseUUIDPipe) productId: string,
     @Req() request: FastifyRequest,
   ): Promise<ProductImage> {
-    if (!request.isMultipart()) {
-      throw new BadRequestException('Send the image as multipart/form-data');
-    }
-    const file = await request.file();
-    if (!file) throw new BadRequestException('No file was sent');
-    let data: Buffer;
-    try {
-      data = await file.toBuffer();
-    } catch (error) {
-      if ((error as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') {
-        throw new PayloadTooLargeException('Image is larger than 5 MB');
-      }
-      throw error;
-    }
-    const alt = file.fields['altText'];
-    const altText =
-      alt &&
-      !Array.isArray(alt) &&
-      'value' in alt &&
-      typeof alt.value === 'string'
-        ? alt.value
-        : undefined;
+    const { data, fields } = await readImageUpload(request);
+    const altText = fields['altText'];
     return this.images.upload(tenant, productId, data, altText);
   }
 

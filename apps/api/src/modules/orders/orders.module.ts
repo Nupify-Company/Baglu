@@ -7,6 +7,8 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { TenancyModule } from '../tenancy/tenancy.module.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
+import { DrizzleOrdersRepository } from './repositories/drizzle-orders.repository.js';
+import { OrdersRepository } from './repositories/orders.repository.js';
 import { PublicOrdersController } from './public-orders.controller.js';
 
 @Module({
@@ -35,6 +37,9 @@ import { PublicOrdersController } from './public-orders.controller.js';
     }),
   ],
   controllers: [OrdersController, PublicOrdersController],
-  providers: [OrdersService],
+  providers: [
+    OrdersService,
+    { provide: OrdersRepository, useClass: DrizzleOrdersRepository },
+  ],
 })
 export class OrdersModule {}

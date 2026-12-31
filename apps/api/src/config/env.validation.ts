@@ -80,6 +80,10 @@ const envSchema = z.object({
       'Expected 32 bytes encoded as base64',
     )
     .optional(),
+  // Base URL of an OpenTelemetry collector (OTLP over HTTP, e.g.
+  // http://collector:4318). Unset: spans and metrics stay in the process.
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  OTEL_SERVICE_NAME: z.string().trim().min(1).default('baglu-api'),
   PASSWORD_RESET_TTL_SECONDS: z.coerce
     .number()
     .int()

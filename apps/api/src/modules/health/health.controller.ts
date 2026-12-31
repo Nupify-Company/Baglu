@@ -33,6 +33,14 @@ export class HealthController {
     };
   }
 
+  @Get('live')
+  @ApiOperation({
+    summary: 'Liveness: the process is up and answering',
+  })
+  live() {
+    return { status: 'ok' };
+  }
+
   @Get('ready')
   @ApiOperation({
     summary: 'Check API and database readiness',

@@ -5,6 +5,7 @@ import {
   type NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { configureApp } from './configure-app.js';
+import { JsonLogger } from './modules/observability/json-logger.js';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -16,9 +17,12 @@ async function bootstrap() {
       new FastifyAdapter(),
       {
         abortOnError: false,
+        // One JSON object per line, with trace_id and store_id.
+        logger: new JsonLogger(),
       },
     );
-    const { prefix, version, environment, port, host } = await configureApp(app);
+    const { prefix, version, environment, port, host } =
+      await configureApp(app);
     app.enableShutdownHooks();
     await app.listen(port, host);
     logger.log(

@@ -6,6 +6,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { MAX_IMAGE_BYTES } from './modules/catalog/images/image-file.js';
 import type { Environment } from './config/env.validation.js';
+import { TelemetryService } from './modules/observability/telemetry.service.js';
 
 export async function configureApp(app: NestFastifyApplication) {
   const config = app.get<ConfigService<Environment, true>>(ConfigService);
@@ -17,6 +18,16 @@ export async function configureApp(app: NestFastifyApplication) {
   // Uploads are images: one file per request, capped well below the body limit.
   await app.register(fastifyMultipart, {
     limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 5, parts: 6 },
+  });
+  const telemetry = app.get(TelemetryService);
+  const fastify = app.getHttpAdapter().getInstance();
+  // First hook: everything after it, guards included, runs inside the span.
+  fastify.addHook('onRequest', (request, _reply, done) =>
+    telemetry.start(request, done),
+  );
+  fastify.addHook('onResponse', (request, reply, done) => {
+    telemetry.finish(request, reply);
+    done();
   });
   // Cookie-authenticated responses must never be reused by a shared cache.
   app

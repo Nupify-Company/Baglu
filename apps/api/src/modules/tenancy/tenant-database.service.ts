@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { setRequestStore } from '../observability/request-context.js';
 import { DatabaseService } from '../../database/database.service.js';
 import type * as schema from '../../database/schema/index.js';
 
@@ -35,6 +36,7 @@ export class TenantDatabase {
         throw new Error('Tenant scope must contain UUIDs');
       }
     }
+    if (scope.storeId) setRequestStore(scope.storeId.toLowerCase());
     return this.database.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT set_config('app.current_store_id', ${scope.storeId ?? ''}, true),
@@ -64,6 +66,7 @@ export class TenantDatabase {
       );
       const storeId = found.rows[0]?.id;
       if (!storeId) return null;
+      setRequestStore(storeId);
       await tx.execute(
         sql`SELECT set_config('app.current_store_id', ${storeId}, true)`,
       );

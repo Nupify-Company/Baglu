@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -14,9 +17,10 @@ import { RequirePermission } from '../../../common/decorators/require-permission
 import { TenantScoped } from '../../../common/decorators/tenant-scoped.decorator.js';
 import type { Page } from '../../../common/http/pagination.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
+import { ListProductsQueryDto } from './dto/list-products.dto.js';
 import {
+  ChangeProductStatusDto,
   CreateProductDto,
-  ListProductsQueryDto,
   UpdateProductDto,
 } from './dto/product.dto.js';
 import { type Product, ProductsService } from './products.service.js';
@@ -65,5 +69,32 @@ export class ProductsController {
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
     return this.products.update(tenant, id, dto);
+  }
+
+  @Patch(':id/status')
+  @RequirePermission('catalog:write')
+  @ApiOperation({
+    summary: 'Publish (ACTIVE), hide (HIDDEN) or send back to draft',
+  })
+  changeStatus(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeProductStatusDto,
+  ): Promise<Product> {
+    return this.products.changeStatus(tenant, id, dto.status);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('catalog:write')
+  @ApiOperation({
+    summary:
+      'Delete a product. It disappears everywhere but its history stays.',
+  })
+  remove(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.products.remove(tenant, id);
   }
 }

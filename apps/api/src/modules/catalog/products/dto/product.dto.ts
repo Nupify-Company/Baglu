@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -16,10 +15,6 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import {
-  PaginationQueryDto,
-  queryBoolean,
-} from '../../../../common/http/pagination.js';
 import { SLUG_FORMAT } from '../../../../common/http/slugify.js';
 
 // Largest price in cents that fits a 32-bit integer column.
@@ -115,28 +110,10 @@ export class CreateProductDto {
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {}
 
-export const PRODUCT_SORTS = ['createdAt', 'name', 'price'] as const;
+export const PRODUCT_STATUSES = ['DRAFT', 'ACTIVE', 'HIDDEN'] as const;
 
-export class ListProductsQueryDto extends PaginationQueryDto {
-  @ApiPropertyOptional({ description: 'Matches the name, brand or SKU' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
-  @ApiPropertyOptional({ enum: PRODUCT_SORTS, default: 'createdAt' })
-  @IsOptional()
-  @IsIn(PRODUCT_SORTS)
-  sort: (typeof PRODUCT_SORTS)[number] = 'createdAt';
-
-  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
-  @IsOptional()
-  @IsIn(['asc', 'desc'])
-  order: 'asc' | 'desc' = 'desc';
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(queryBoolean)
-  @IsBoolean()
-  featured?: boolean;
+export class ChangeProductStatusDto {
+  @ApiProperty({ enum: PRODUCT_STATUSES })
+  @IsIn(PRODUCT_STATUSES)
+  status!: (typeof PRODUCT_STATUSES)[number];
 }

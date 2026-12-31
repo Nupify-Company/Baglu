@@ -10,10 +10,8 @@ import {
   count,
   desc,
   eq,
-  ilike,
   inArray,
   isNull,
-  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -34,24 +32,22 @@ import {
   type TenantTransaction,
 } from '../../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../../tenancy/tenant.guard.js';
-import type {
-  CreateProductDto,
-  ListProductsQueryDto,
-  UpdateProductDto,
-} from './dto/product.dto.js';
+import type { ListProductsQueryDto } from './dto/list-products.dto.js';
+import type { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
+import { allOf, productFilters } from './product-filters.js';
 
 export type ProductRow = typeof products.$inferSelect;
 export type Product = ProductRow & { categoryIds: string[] };
 
 export const PRODUCT_SLUG_TAKEN = 'Product slug is already in use';
 export const PRODUCT_SKU_TAKEN = 'Product SKU is already in use';
+export const NOTHING_TO_SELL =
+  'Add at least one active variant before publishing';
 export const UNKNOWN_CATEGORY = 'One or more categories do not exist';
 
 const ATTRIBUTE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 const MAX_ATTRIBUTES = 50;
 const MAX_ATTRIBUTE_TEXT = 1000;
-
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 type Attributes = Record<string, string | number | boolean>;
 
@@ -237,24 +233,19 @@ export class ProductsService {
     query: ListProductsQueryDto,
   ): Promise<Page<Product>> {
     return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
-      const filters: SQL[] = [
-        eq(products.storeId, tenant.storeId),
-        isNull(products.deletedAt),
-      ];
-      if (query.q) {
-        const like = `%${escapeLike(query.q)}%`;
-        filters.push(
-          or(
-            ilike(products.name, like),
-            ilike(products.brand, like),
-            ilike(products.sku, like),
-          )!,
-        );
-      }
-      if (query.featured !== undefined) {
-        filters.push(eq(products.isFeatured, query.featured));
-      }
-      const where = and(...filters);
+      const where = allOf(
+        productFilters(tenant.storeId, {
+          q: query.q,
+          status: query.status,
+          categoryId: query.categoryId,
+          brand: query.brand,
+          minPriceCents: query.minPriceCents,
+          maxPriceCents: query.maxPriceCents,
+          available: query.available,
+          featured: query.featured,
+          options: query.option,
+        }),
+      );
       const column = {
         createdAt: products.createdAt,
         name: products.name,
@@ -275,6 +266,81 @@ export class ProductsService {
         .offset(pageOffset(query));
       const items = await this.withCategories(tx, tenant.storeId, rows);
       return { items, page: query.page, pageSize: query.pageSize, total };
+    });
+  }
+
+  async changeStatus(
+    tenant: TenantContext,
+    id: string,
+    status: 'DRAFT' | 'ACTIVE' | 'HIDDEN',
+  ): Promise<Product> {
+    return this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
+      const [current] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(this.visible(tenant.storeId, id))
+        .for('update')
+        .limit(1);
+      if (!current) throw new NotFoundException('Product not found');
+      if (status === 'ACTIVE') {
+        const [variant] = await tx
+          .select({ id: productVariants.id })
+          .from(productVariants)
+          .where(
+            and(
+              eq(productVariants.storeId, tenant.storeId),
+              eq(productVariants.productId, id),
+              eq(productVariants.isActive, true),
+            ),
+          )
+          .limit(1);
+        if (!variant) throw new ConflictException(NOTHING_TO_SELL);
+      }
+      await tx
+        .update(products)
+        .set({ status, updatedAt: sql`now()` })
+        .where(this.visible(tenant.storeId, id));
+      return (await this.load(tx, tenant.storeId, id))!;
+    });
+  }
+
+  /**
+   * Soft delete: the row, its variants and the stock history stay, but the
+   * product disappears from every listing. Its slug and SKUs are released so
+   * the store can reuse them.
+   */
+  async remove(tenant: TenantContext, id: string): Promise<void> {
+    await this.tenants.run({ storeId: tenant.storeId }, async (tx) => {
+      const [current] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(this.visible(tenant.storeId, id))
+        .for('update')
+        .limit(1);
+      if (!current) throw new NotFoundException('Product not found');
+      const tag = id.slice(0, 8);
+      await tx
+        .update(productVariants)
+        .set({
+          isActive: false,
+          sku: sql`CASE WHEN ${productVariants.sku} IS NULL THEN NULL ELSE left(${productVariants.sku}, 80) || '~del~' || ${tag}::text END`,
+        })
+        .where(
+          and(
+            eq(productVariants.storeId, tenant.storeId),
+            eq(productVariants.productId, id),
+          ),
+        );
+      await tx
+        .update(products)
+        .set({
+          deletedAt: sql`now()`,
+          status: 'HIDDEN',
+          slug: sql`left(${products.slug}, 150) || '-deleted-' || ${tag}::text`,
+          sku: sql`CASE WHEN ${products.sku} IS NULL THEN NULL ELSE left(${products.sku}, 80) || '~del~' || ${tag}::text END`,
+          updatedAt: sql`now()`,
+        })
+        .where(this.visible(tenant.storeId, id));
     });
   }
 

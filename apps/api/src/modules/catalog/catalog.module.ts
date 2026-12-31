@@ -6,6 +6,8 @@ import { ImagesController } from './images/images.controller.js';
 import { ImagesService } from './images/images.service.js';
 import { OptionsController } from './options/options.controller.js';
 import { OptionsService } from './options/options.service.js';
+import { PublicCatalogController } from './public/public-catalog.controller.js';
+import { PublicCatalogService } from './public/public-catalog.service.js';
 import { StockHistoryController } from './stock/stock-history.controller.js';
 import { StockHistoryService } from './stock/stock-history.service.js';
 import { StockController } from './stock/stock.controller.js';
@@ -25,6 +27,7 @@ import { ProductsService } from './products/products.service.js';
     StockController,
     ImagesController,
     StockHistoryController,
+    PublicCatalogController,
   ],
   providers: [
     CategoriesService,
@@ -34,6 +37,7 @@ import { ProductsService } from './products/products.service.js';
     StockService,
     ImagesService,
     StockHistoryService,
+    PublicCatalogService,
   ],
   exports: [CategoriesService, ProductsService, StockService],
 })

@@ -41,4 +41,30 @@ export class TenantDatabase {
       return work(tx);
     });
   }
+
+  /**
+   * For anonymous storefront reads. Resolves an ACTIVE store by its public slug
+   * and, when found, scopes the rest of the transaction to it. Resolves to null
+   * for an unknown, inactive or suspended store, so the caller answers 404
+   * without revealing which of those it was.
+   */
+  runPublic<T>(
+    slug: string,
+    work: (tx: TenantTransaction, storeId: string) => Promise<T>,
+  ): Promise<T | null> {
+    return this.database.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.public_store_slug', ${slug.toLowerCase()}, true)`,
+      );
+      const found = await tx.execute<{ id: string }>(
+        sql`SELECT id FROM stores WHERE slug = ${slug.toLowerCase()}`,
+      );
+      const storeId = found.rows[0]?.id;
+      if (!storeId) return null;
+      await tx.execute(
+        sql`SELECT set_config('app.current_store_id', ${storeId}, true)`,
+      );
+      return work(tx, storeId);
+    });
+  }
 }

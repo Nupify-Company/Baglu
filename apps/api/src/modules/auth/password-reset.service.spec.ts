@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { PasswordResetMessage } from './password-reset-notifier.js';
 import type { PasswordResetRepository } from './repositories/password-reset.repository.js';
@@ -15,7 +15,10 @@ const user = {
   isActive: true,
 };
 
-function build(found: typeof user | undefined | null = user) {
+function build(
+  found: typeof user | undefined | null = user,
+  send?: (message: PasswordResetMessage) => Promise<void>,
+) {
   const created: { userId: string; hash: string; expiresAt: Date }[] = [];
   const sent: PasswordResetMessage[] = [];
   const consume = vi.fn().mockResolvedValue(true);
@@ -31,9 +34,11 @@ function build(found: typeof user | undefined | null = user) {
     } as unknown as PasswordResetRepository,
     new Argon2PasswordHasher(),
     {
-      send: async (message: PasswordResetMessage) => {
-        sent.push(message);
-      },
+      send:
+        send ??
+        (async (message: PasswordResetMessage) => {
+          sent.push(message);
+        }),
     },
     new ConfigService({ PASSWORD_RESET_TTL_SECONDS: 600 }) as never,
   );
@@ -80,6 +85,42 @@ describe('requesting a reset', () => {
     const { service, sent } = build({ ...user, isActive: false });
     await service.request('owner@example.com');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('the time a request takes', () => {
+  const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 400));
+
+  it('does not wait for a slow e-mail, so it looks the same with or without an account', async () => {
+    const withAccount = build(user, slow);
+    const withoutAccount = build(null, slow);
+    const time = async (service: PasswordResetService) => {
+      const started = Date.now();
+      await service.request('someone@example.com');
+      return Date.now() - started;
+    };
+    expect(await time(withAccount.service)).toBeLessThan(200);
+    expect(await time(withoutAccount.service)).toBeLessThan(200);
+  });
+
+  it('does not fail, and does not log the token, when the e-mail cannot be sent', async () => {
+    const lines: string[] = [];
+    const spy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation((message: unknown) => {
+        lines.push(String(message));
+      });
+    let token = '';
+    const { service } = build(user, async (message) => {
+      token = message.token;
+      throw new Error('smtp refused');
+    });
+    await expect(service.request('owner@example.com')).resolves.toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('smtp refused');
+    expect(lines[0]).not.toContain(token);
+    spy.mockRestore();
   });
 });
 

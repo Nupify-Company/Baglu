@@ -95,6 +95,12 @@ export interface OrderFilter {
   pageSize: number;
 }
 
+/** How many orders wait in each status, and when the newest NEW one arrived. */
+export interface OrderCounts {
+  byStatus: Partial<Record<OrderStatus, number>>;
+  latestNewAt: Date | null;
+}
+
 /** Orders placed by shoppers and followed up in the panel. */
 export abstract class OrdersRepository {
   /** Only active variants of active, not-deleted products. */
@@ -149,6 +155,8 @@ export abstract class OrdersRepository {
     storeId: string,
     filter: OrderFilter,
   ): Promise<Page<OrderSummary>>;
+
+  abstract counts(tx: TenantTransaction, storeId: string): Promise<OrderCounts>;
 
   /** The order with its items and history. */
   abstract findDetail(

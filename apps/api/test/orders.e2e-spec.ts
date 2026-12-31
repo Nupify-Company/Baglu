@@ -625,3 +625,40 @@ describe('integrity in the database', () => {
     ).rejects.toThrow(/orders_amounts_check/);
   });
 });
+
+describe('the summary for the panel badge', () => {
+  it('counts orders per status, only for the own store', async () => {
+    const storeC = await h.createStore('orders-summary');
+    const ownerC = await h.createActor(storeC, 'OWNER');
+    const slugC = await storeSlug(h, storeC);
+    const product = await seedProduct(h, ownerC, { name: 'Badge', stock: 20 });
+    const empty = await h.call(ownerC, 'GET', '/orders/summary');
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toMatchObject({ new: 0, latestNewAt: null });
+    expect(empty.json().byStatus).toMatchObject({ NEW: 0, CONFIRMED: 0 });
+
+    const order = () =>
+      place([{ variantId: product.variants[0]!.id, quantity: 1 }], {}, slugC);
+    const first = (await order()).json();
+    await order();
+    await order();
+    const idOf = await orderId(first.number, ownerC);
+    await h.call(ownerC, 'POST', `/orders/${idOf}/status`, {
+      status: 'CONFIRMED',
+    });
+
+    const summary = (await h.call(ownerC, 'GET', '/orders/summary')).json();
+    expect(summary.new).toBe(2);
+    expect(summary.byStatus).toMatchObject({ NEW: 2, CONFIRMED: 1 });
+    expect(new Date(summary.latestNewAt).getTime()).toBeGreaterThan(0);
+    // The other store's orders are not counted.
+    expect((await h.call(ownerB, 'GET', '/orders/summary')).json().new).toBe(0);
+  });
+
+  it('is open to staff and closed to anonymous callers', async () => {
+    expect((await h.call(staff, 'GET', '/orders/summary')).statusCode).toBe(
+      200,
+    );
+    expect((await h.anonymous('GET', '/orders/summary')).statusCode).toBe(401);
+  });
+});

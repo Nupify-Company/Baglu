@@ -13,12 +13,13 @@ import {
   type TenantTransaction,
 } from '../tenancy/tenant-database.service.js';
 import type { TenantContext } from '../tenancy/tenant.guard.js';
-import type {
-  ChangeOrderStatusDto,
-  CreateOrderDto,
-  ListOrdersQueryDto,
-  QuoteDto,
-  OrderStatus,
+import {
+  type ChangeOrderStatusDto,
+  type CreateOrderDto,
+  type ListOrdersQueryDto,
+  type QuoteDto,
+  ORDER_STATUSES,
+  type OrderStatus,
 } from './dto/order.dto.js';
 import {
   type NewOrderItem,
@@ -188,6 +189,21 @@ export class OrdersService {
   }
 
   // ---- panel -------------------------------------------------------------
+
+  /** For the badge in the panel: what is waiting, without loading the orders. */
+  async summary(tenant: TenantContext): Promise<{
+    new: number;
+    latestNewAt: Date | null;
+    byStatus: Record<OrderStatus, number>;
+  }> {
+    const counts = await this.tenants.run({ storeId: tenant.storeId }, (tx) =>
+      this.orders.counts(tx, tenant.storeId),
+    );
+    const byStatus = Object.fromEntries(
+      ORDER_STATUSES.map((status) => [status, counts.byStatus[status] ?? 0]),
+    ) as Record<OrderStatus, number>;
+    return { new: byStatus.NEW, latestNewAt: counts.latestNewAt, byStatus };
+  }
 
   list(
     tenant: TenantContext,

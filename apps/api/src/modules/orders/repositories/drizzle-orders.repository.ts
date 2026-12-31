@@ -34,6 +34,7 @@ import type { OrderStatus } from '../dto/order.dto.js';
 import {
   type NewOrder,
   type NewOrderItem,
+  type OrderCounts,
   type Order,
   type OrderFilter,
   type OrderItem,
@@ -271,6 +272,24 @@ export class DrizzleOrdersRepository extends OrdersRepository {
       page: filter.page,
       pageSize: filter.pageSize,
       total,
+    };
+  }
+
+  async counts(tx: TenantTransaction, storeId: string): Promise<OrderCounts> {
+    const rows = await tx
+      .select({
+        status: orders.status,
+        n: count(),
+        latest: sql<Date | null>`max(${orders.createdAt})`.mapWith(
+          orders.createdAt,
+        ),
+      })
+      .from(orders)
+      .where(eq(orders.storeId, storeId))
+      .groupBy(orders.status);
+    return {
+      byStatus: Object.fromEntries(rows.map((row) => [row.status, row.n])),
+      latestNewAt: rows.find((row) => row.status === 'NEW')?.latest ?? null,
     };
   }
 

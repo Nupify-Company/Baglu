@@ -39,6 +39,16 @@ export class OrdersController {
     return this.orders.list(tenant, query);
   }
 
+  @Get('summary')
+  @RequirePermission('orders:read')
+  @ApiOperation({
+    summary:
+      'Orders per status and when the newest new one arrived (for the badge)',
+  })
+  summary(@CurrentTenant() tenant: TenantContext) {
+    return this.orders.summary(tenant);
+  }
+
   @Get(':id')
   @RequirePermission('orders:read')
   get(

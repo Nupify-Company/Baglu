@@ -2,8 +2,12 @@ import { Module } from '@nestjs/common';
 import { TenancyModule } from '../tenancy/tenancy.module.js';
 import { CategoriesController } from './categories/categories.controller.js';
 import { CategoriesService } from './categories/categories.service.js';
+import { ImagesController } from './images/images.controller.js';
+import { ImagesService } from './images/images.service.js';
 import { OptionsController } from './options/options.controller.js';
 import { OptionsService } from './options/options.service.js';
+import { StockHistoryController } from './stock/stock-history.controller.js';
+import { StockHistoryService } from './stock/stock-history.service.js';
 import { StockController } from './stock/stock.controller.js';
 import { StockService } from './stock/stock.service.js';
 import { VariantsController } from './variants/variants.controller.js';
@@ -19,6 +23,8 @@ import { ProductsService } from './products/products.service.js';
     OptionsController,
     VariantsController,
     StockController,
+    ImagesController,
+    StockHistoryController,
   ],
   providers: [
     CategoriesService,
@@ -26,6 +32,8 @@ import { ProductsService } from './products/products.service.js';
     OptionsService,
     VariantsService,
     StockService,
+    ImagesService,
+    StockHistoryService,
   ],
   exports: [CategoriesService, ProductsService, StockService],
 })

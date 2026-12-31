@@ -32,3 +32,6 @@ id_ed25519*
 .aws/
 .npmrc
 **/credentials.json
+
+# Local object storage used in development
+apps/api/.storage/

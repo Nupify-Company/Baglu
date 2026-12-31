@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
 import { validateEnv } from './config/env.validation.js';
+import { StorageModule } from './modules/storage/storage.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -26,6 +27,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
       validate: validateEnv,
     }),
     DatabaseModule,
+    StorageModule,
     AuthModule,
     TenancyModule,
     StoresModule,

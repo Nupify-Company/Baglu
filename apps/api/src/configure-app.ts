@@ -1,8 +1,10 @@
 import fastifyCookie from '@fastify/cookie';
+import fastifyMultipart from '@fastify/multipart';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { MAX_IMAGE_BYTES } from './modules/catalog/images/image-file.js';
 import type { Environment } from './config/env.validation.js';
 
 export async function configureApp(app: NestFastifyApplication) {
@@ -12,6 +14,10 @@ export async function configureApp(app: NestFastifyApplication) {
   const environment = config.get('NODE_ENV', { infer: true });
 
   await app.register(fastifyCookie);
+  // Uploads are images: one file per request, capped well below the body limit.
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 5, parts: 6 },
+  });
   // Cookie-authenticated responses must never be reused by a shared cache.
   app
     .getHttpAdapter()

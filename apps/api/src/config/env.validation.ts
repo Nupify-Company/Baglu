@@ -56,6 +56,13 @@ const envSchema = z.object({
     .min(3_600)
     .max(7_776_000)
     .default(2_592_000),
+  // Where uploads go. Only the local-disk driver exists so far.
+  STORAGE_LOCAL_DIR: z.string().trim().min(1).default('.storage'),
+  STORAGE_PUBLIC_URL: z
+    .string()
+    .trim()
+    .url()
+    .default('http://localhost:3000/media'),
   PASSWORD_RESET_TTL_SECONDS: z.coerce
     .number()
     .int()

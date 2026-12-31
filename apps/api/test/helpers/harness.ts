@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   FastifyAdapter,
   type NestFastifyApplication,
@@ -41,6 +44,8 @@ export class Harness {
     vi.stubEnv('API_PREFIX', 'api');
     vi.stubEnv('API_VERSION', '1');
     vi.stubEnv('CORS_ORIGINS', ORIGIN);
+    vi.stubEnv('STORAGE_LOCAL_DIR', mkdtempSync(join(tmpdir(), 'baglu-test-')));
+    vi.stubEnv('STORAGE_PUBLIC_URL', 'http://media.test');
     const { AppModule } = await import('../../src/app.module.js');
     let builder = Test.createTestingModule({ imports: [AppModule] });
     if (customize) builder = customize(builder);

@@ -79,6 +79,13 @@ export abstract class VariantsRepository {
     variantId: string,
   ): Promise<boolean>;
 
+  /** True when the product has at least one active variant. */
+  abstract hasActive(
+    tx: TenantTransaction,
+    storeId: string,
+    productId: string,
+  ): Promise<boolean>;
+
   abstract hasStockMovements(
     tx: TenantTransaction,
     storeId: string,

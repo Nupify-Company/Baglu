@@ -1,18 +1,6 @@
 import { and, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { products } from '../../../database/schema/index.js';
-
-export interface ProductFilterInput {
-  q?: string;
-  status?: 'DRAFT' | 'ACTIVE' | 'HIDDEN';
-  categoryId?: string;
-  brand?: string;
-  minPriceCents?: number;
-  maxPriceCents?: number;
-  available?: boolean;
-  featured?: boolean;
-  /** "Group:Value" pairs, e.g. "Cor:Azul". Values of one group are alternatives. */
-  options?: string[];
-}
+import { products } from '../../../../database/schema/index.js';
+import type { ProductFilter } from './products.repository.js';
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -66,7 +54,7 @@ const optionMatch = (storeId: string, group: string, values: string[]): SQL =>
  */
 export function productFilters(
   storeId: string,
-  input: ProductFilterInput,
+  input: ProductFilter,
   options: { publicOnly?: boolean } = {},
 ): SQL[] {
   const filters: SQL[] = [

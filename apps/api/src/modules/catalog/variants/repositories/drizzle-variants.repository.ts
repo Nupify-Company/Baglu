@@ -197,6 +197,25 @@ export class DrizzleVariantsRepository extends VariantsRepository {
     return variant !== undefined;
   }
 
+  async hasActive(
+    tx: TenantTransaction,
+    storeId: string,
+    productId: string,
+  ): Promise<boolean> {
+    const [variant] = await tx
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .where(
+        and(
+          eq(productVariants.storeId, storeId),
+          eq(productVariants.productId, productId),
+          eq(productVariants.isActive, true),
+        ),
+      )
+      .limit(1);
+    return variant !== undefined;
+  }
+
   async hasStockMovements(
     tx: TenantTransaction,
     storeId: string,

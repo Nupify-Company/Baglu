@@ -18,6 +18,8 @@ import { ImagesController } from './images/images.controller.js';
 import { ImagesService } from './images/images.service.js';
 import { OptionsController } from './options/options.controller.js';
 import { OptionsService } from './options/options.service.js';
+import { PublicCatalogRepository } from './public/repositories/public-catalog.repository.js';
+import { DrizzlePublicCatalogRepository } from './public/repositories/drizzle-public-catalog.repository.js';
 import { PublicCatalogController } from './public/public-catalog.controller.js';
 import { PublicCatalogService } from './public/public-catalog.service.js';
 import { StockHistoryController } from './stock/stock-history.controller.js';
@@ -46,6 +48,10 @@ import { ProductsService } from './products/products.service.js';
     { provide: OptionsRepository, useClass: DrizzleOptionsRepository },
     { provide: VariantsRepository, useClass: DrizzleVariantsRepository },
     { provide: StockRepository, useClass: DrizzleStockRepository },
+    {
+      provide: PublicCatalogRepository,
+      useClass: DrizzlePublicCatalogRepository,
+    },
     { provide: ImagesRepository, useClass: DrizzleImagesRepository },
     { provide: ProductsRepository, useClass: DrizzleProductsRepository },
     CategoriesService,

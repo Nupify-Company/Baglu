@@ -1,9 +1,20 @@
 import { validateEnv } from './env.validation.js';
 
+// NODE_ENV has no default, so every case states one.
+const validate = (config: Record<string, unknown>) =>
+  validateEnv({ NODE_ENV: 'development', ...config });
+
 const databaseUrl = 'postgresql://fixture:fixture@localhost/vitraflow';
 
+it('refuses to start without NODE_ENV, so production is never taken for development', () => {
+  expect(() => validateEnv({ DATABASE_URL: databaseUrl })).toThrow(/NODE_ENV/);
+  expect(() =>
+    validateEnv({ DATABASE_URL: databaseUrl, NODE_ENV: 'staging' }),
+  ).toThrow(/NODE_ENV/);
+});
+
 it('provides typed defaults for local development', () => {
-  expect(validateEnv({ DATABASE_URL: databaseUrl })).toEqual({
+  expect(validate({ DATABASE_URL: databaseUrl })).toEqual({
     NODE_ENV: 'development',
     HOST: '127.0.0.1',
     PORT: 3002,
@@ -31,7 +42,7 @@ it('provides typed defaults for local development', () => {
 
 it('parses the port and normalizes whitespace in the origin list', () => {
   expect(
-    validateEnv({
+    validate({
       DATABASE_URL: databaseUrl,
       PORT: '8080',
       CORS_ORIGINS: ' https://admin.example.test, ,http://localhost:3001 ',
@@ -44,7 +55,7 @@ it('parses the port and normalizes whitespace in the origin list', () => {
 
 it('accepts an empty origin list to disable cross-origin access', () => {
   expect(
-    validateEnv({ DATABASE_URL: databaseUrl, CORS_ORIGINS: '' }).CORS_ORIGINS,
+    validate({ DATABASE_URL: databaseUrl, CORS_ORIGINS: '' }).CORS_ORIGINS,
   ).toEqual([]);
 });
 
@@ -57,7 +68,7 @@ it.each([
   { ACCESS_TOKEN_TTL_SECONDS: '5' },
   { COOKIE_DOMAIN: 'https://example.test' },
 ])('reports invalid field names without exposing values', (override) => {
-  expect(() => validateEnv({ DATABASE_URL: databaseUrl, ...override })).toThrow(
+  expect(() => validate({ DATABASE_URL: databaseUrl, ...override })).toThrow(
     `Invalid environment configuration: ${Object.keys(override)[0]}`,
   );
 });
@@ -66,14 +77,14 @@ describe('the S3 storage driver', () => {
   const base = { DATABASE_URL: databaseUrl, STORAGE_DRIVER: 's3' };
 
   it('asks for the bucket and the keys', () => {
-    expect(() => validateEnv(base)).toThrow(/S3_BUCKET/);
-    expect(() => validateEnv({ ...base, S3_BUCKET: 'media' })).toThrow(
+    expect(() => validate(base)).toThrow(/S3_BUCKET/);
+    expect(() => validate({ ...base, S3_BUCKET: 'media' })).toThrow(
       /S3_ACCESS_KEY_ID/,
     );
   });
 
   it('accepts a complete setup', () => {
-    const env = validateEnv({
+    const env = validate({
       ...base,
       S3_BUCKET: 'media',
       S3_ACCESS_KEY_ID: 'id',
@@ -86,6 +97,6 @@ describe('the S3 storage driver', () => {
   });
 
   it('is not needed for local storage', () => {
-    expect(() => validateEnv({ DATABASE_URL: databaseUrl })).not.toThrow();
+    expect(() => validate({ DATABASE_URL: databaseUrl })).not.toThrow();
   });
 });

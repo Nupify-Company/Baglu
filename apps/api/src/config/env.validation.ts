@@ -17,9 +17,9 @@ const databaseUrlSchema = z.url({
 });
 
 const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'production', 'test'])
-    .default('development'),
+  // No default: forgetting it in production would otherwise start the server
+  // in development mode (no Secure cookies, no HSTS, API docs open).
+  NODE_ENV: z.enum(['development', 'production', 'test']),
   PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   HOST: z.string().trim().min(1).default('127.0.0.1'),
   API_PREFIX: z.string().regex(routeSegment).default('api'),

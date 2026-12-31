@@ -7,6 +7,7 @@ import {
   type NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
+import type { LightMyRequestResponse } from 'fastify';
 import type { Pool } from 'pg';
 import { configureApp } from '../../src/configure-app.js';
 import { PasswordService } from '../../src/modules/auth/password.service.js';
@@ -122,7 +123,7 @@ export class Harness {
     path: string,
     payload?: unknown,
     store: string = actor.storeId,
-  ) {
+  ): Promise<LightMyRequestResponse> {
     return this.app.inject({
       method,
       url: `/api/v1${path}`,
@@ -132,7 +133,11 @@ export class Harness {
     });
   }
 
-  anonymous(method: 'GET' | 'POST', path: string, payload?: unknown) {
+  anonymous(
+    method: 'GET' | 'POST',
+    path: string,
+    payload?: unknown,
+  ): Promise<LightMyRequestResponse> {
     return this.app.inject({
       method,
       url: `/api/v1${path}`,
@@ -199,7 +204,7 @@ export class Harness {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     payload?: unknown,
-  ) {
+  ): Promise<LightMyRequestResponse> {
     return this.app.inject({
       method,
       url: `/api/v1/platform${path}`,

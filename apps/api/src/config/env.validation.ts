@@ -24,6 +24,10 @@ const envSchema = z.object({
   HOST: z.string().trim().min(1).default('127.0.0.1'),
   API_PREFIX: z.string().regex(routeSegment).default('api'),
   API_VERSION: z.string().regex(routeSegment).default('1'),
+  // Reverse proxies in front of the API whose X-Forwarded-For is believed
+  // (0 = none: the socket address is the client). Wrong values let clients
+  // forge their address and dodge rate limits.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   CORS_ORIGINS: z
     .string()
     .prefault('http://localhost:3000,http://localhost:3001')

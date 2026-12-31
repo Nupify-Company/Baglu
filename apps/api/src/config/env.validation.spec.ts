@@ -16,6 +16,7 @@ it('provides typed defaults for local development', () => {
     SESSION_MAX_AGE_SECONDS: 2_592_000,
     ORDER_RATE_LIMIT_PER_MINUTE: 10,
     OTEL_SERVICE_NAME: 'baglu-api',
+    TRUST_PROXY_HOPS: 0,
     PASSWORD_RESET_TTL_SECONDS: 3_600,
     STORAGE_LOCAL_DIR: '.storage',
     STORAGE_PUBLIC_URL: 'http://localhost:3000/media',

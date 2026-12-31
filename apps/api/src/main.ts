@@ -14,7 +14,14 @@ async function bootstrap() {
     const { AppModule } = await import('./app.module.js');
     app = await NestFactory.create<NestFastifyApplication>(
       AppModule,
-      new FastifyAdapter(),
+      new FastifyAdapter({
+        // Hops are read before Nest's config exists; invalid values are
+        // rejected later by the env schema.
+        trustProxy: Math.min(
+          5,
+          Math.max(0, Number(process.env.TRUST_PROXY_HOPS) || 0),
+        ) as unknown as boolean,
+      }),
       {
         abortOnError: false,
         // One JSON object per line, with trace_id and store_id.

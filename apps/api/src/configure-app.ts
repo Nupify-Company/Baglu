@@ -29,6 +29,26 @@ export async function configureApp(app: NestFastifyApplication) {
     telemetry.finish(request, reply);
     done();
   });
+  fastify.addHook('onSend', (request, reply, _payload, done) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('Cross-Origin-Resource-Policy', 'same-site');
+    // The development API docs page needs its own scripts.
+    if (!request.url.startsWith('/docs')) {
+      reply.header(
+        'Content-Security-Policy',
+        "default-src 'none'; frame-ancestors 'none'",
+      );
+    }
+    if (environment === 'production') {
+      reply.header(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
+    done();
+  });
   // Cookie-authenticated responses must never be reused by a shared cache.
   app
     .getHttpAdapter()

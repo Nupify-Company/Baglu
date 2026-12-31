@@ -78,19 +78,14 @@ describe('the store list', () => {
   });
 
   it('shows one store with its health', async () => {
-    await seedProduct(h, owner, { name: 'Healthy', stock: 5 });
+    const healthy = await seedProduct(h, owner, { name: 'Healthy', stock: 5 });
     await seedProduct(h, owner, { name: 'Draft health', publish: false });
     const placed = await h.anonymous('POST', `/public/stores/${slug}/orders`, {
       customerName: 'Maria',
       customerPhone: '11988887777',
       items: [
         {
-          variantId: (
-            await h.pool.query(
-              'SELECT id FROM product_variants WHERE store_id = $1 LIMIT 1',
-              [storeId],
-            )
-          ).rows[0].id,
+          variantId: healthy.variants[0]!.id,
           quantity: 1,
         },
       ],

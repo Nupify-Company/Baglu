@@ -124,8 +124,11 @@ export class Harness {
       // Deleting stores cascades nothing, so children go first.
       for (const table of [
         'inventory_movements',
+        'variant_options',
         'product_images',
         'product_categories',
+        'product_option_values',
+        'product_option_groups',
         'product_variants',
         'products',
         'categories',

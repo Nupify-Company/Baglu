@@ -26,6 +26,7 @@ import { slugify } from '../../../common/http/slugify.js';
 import {
   categories,
   productCategories,
+  productVariants,
   products,
 } from '../../../database/schema/index.js';
 import {
@@ -143,6 +144,12 @@ export class ProductsService {
             isFeatured: dto.isFeatured,
           })
           .returning();
+        // A product with no options has exactly one variant; it is created
+        // here so the product can hold stock from the start.
+        await tx.insert(productVariants).values({
+          storeId: tenant.storeId,
+          productId: created!.id,
+        });
         const categoryIds = await this.setCategories(
           tx,
           tenant.storeId,

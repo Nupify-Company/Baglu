@@ -132,7 +132,33 @@ const envSchema = z.object({
     .optional(),
 });
 
+// Plain http is only tolerated on this machine, so a production-mode run for a
+// local test still works.
+function isSecureOrigin(value: string): boolean {
+  const url = new URL(value);
+  return (
+    url.protocol === 'https:' ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  );
+}
+
 const checkedSchema = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production') {
+    const addresses: [string, string[]][] = [
+      ['ADMIN_APP_URL', [env.ADMIN_APP_URL]],
+      ['STORAGE_PUBLIC_URL', [env.STORAGE_PUBLIC_URL]],
+      ['CORS_ORIGINS', env.CORS_ORIGINS],
+    ];
+    for (const [key, values] of addresses) {
+      if (!values.every(isSecureOrigin)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} must use https in production`,
+        });
+      }
+    }
+  }
   if (env.STORAGE_DRIVER !== 's3') return;
   for (const key of [
     'S3_BUCKET',

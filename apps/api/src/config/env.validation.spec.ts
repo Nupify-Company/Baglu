@@ -73,6 +73,56 @@ it.each([
   );
 });
 
+describe('https in production', () => {
+  const production = {
+    DATABASE_URL: databaseUrl,
+    NODE_ENV: 'production',
+    ADMIN_APP_URL: 'https://app.example.com',
+    STORAGE_PUBLIC_URL: 'https://cdn.example.com',
+    CORS_ORIGINS: 'https://app.example.com',
+  };
+
+  it('accepts https addresses', () => {
+    expect(() => validate(production)).not.toThrow();
+  });
+
+  it.each(['ADMIN_APP_URL', 'STORAGE_PUBLIC_URL', 'CORS_ORIGINS'])(
+    'refuses plain http in %s',
+    (key) => {
+      expect(() =>
+        validate({ ...production, [key]: 'http://app.example.com' }),
+      ).toThrow(new RegExp(key));
+    },
+  );
+
+  it('refuses one plain http origin among several', () => {
+    expect(() =>
+      validate({
+        ...production,
+        CORS_ORIGINS: 'https://app.example.com,http://admin.example.com',
+      }),
+    ).toThrow(/CORS_ORIGINS/);
+  });
+
+  it('allows plain http on this machine, and anywhere outside production', () => {
+    expect(() =>
+      validate({
+        ...production,
+        ADMIN_APP_URL: 'http://localhost:3001',
+        STORAGE_PUBLIC_URL: 'http://127.0.0.1:3000/media',
+        CORS_ORIGINS: 'http://localhost:3001',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validate({
+        ...production,
+        NODE_ENV: 'development',
+        ADMIN_APP_URL: 'http://app.example.com',
+      }),
+    ).not.toThrow();
+  });
+});
+
 describe('the S3 storage driver', () => {
   const base = { DATABASE_URL: databaseUrl, STORAGE_DRIVER: 's3' };
 

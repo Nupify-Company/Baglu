@@ -1,6 +1,6 @@
 import { context, trace } from '@opentelemetry/api';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
-import { formatLine, scrub } from './json-logger.js';
+import { MAX_LOG_MESSAGE, formatLine, scrub } from './json-logger.js';
 import { runInRequestContext, setRequestStore } from './request-context.js';
 
 describe('scrub', () => {
@@ -13,6 +13,21 @@ describe('scrub', () => {
     );
     expect(scrub('cpf 123.456.789-09')).toBe('cpf [number]');
     expect(scrub('order 42 of 3 items')).toBe('order 42 of 3 items');
+  });
+
+  it('cuts a huge message, and stays fast on one with no e-mail in it', () => {
+    const huge = 'a'.repeat(2_000_000);
+    const started = Date.now();
+    const result = scrub(huge);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(result).toHaveLength(MAX_LOG_MESSAGE + '…[truncated]'.length);
+    expect(result.endsWith('…[truncated]')).toBe(true);
+  });
+
+  it('masks what sits inside the kept part and leaves short text alone', () => {
+    const text = `x@example.com ${'b'.repeat(5_000)}`;
+    expect(scrub(text).startsWith('[email] bbb')).toBe(true);
+    expect(scrub('short message')).toBe('short message');
   });
 });
 

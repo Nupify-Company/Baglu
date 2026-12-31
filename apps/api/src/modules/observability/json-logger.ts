@@ -8,9 +8,17 @@ const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
 // Ten or more digits, even when spaced or dashed: phones and documents.
 const LONG_NUMBER = /\(?\d(?:[\s().-]{0,2}\d){9,}/g;
 
+// The e-mail pattern costs time quadratic in the length of the text, so a huge
+// message is cut before it is scanned.
+export const MAX_LOG_MESSAGE = 4_000;
+
 /** Last line of defence: personal data that slipped into a message is masked. */
 export function scrub(text: string): string {
-  return text.replace(EMAIL, '[email]').replace(LONG_NUMBER, '[number]');
+  const bounded =
+    text.length > MAX_LOG_MESSAGE
+      ? `${text.slice(0, MAX_LOG_MESSAGE)}…[truncated]`
+      : text;
+  return bounded.replace(EMAIL, '[email]').replace(LONG_NUMBER, '[number]');
 }
 
 export function formatLine(

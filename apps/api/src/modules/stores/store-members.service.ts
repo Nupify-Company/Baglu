@@ -6,8 +6,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
-import { storeMembers, users } from '../../database/schema/index.js';
 import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { canManageRole } from '../tenancy/permissions.js';
@@ -18,15 +16,12 @@ import {
 import type { MemberRole, TenantContext } from '../tenancy/tenant.guard.js';
 import { AuditService } from '../audit/audit.service.js';
 import { findOrCreateUser } from './find-or-create-user.js';
+import {
+  MembersRepository,
+  type StoreMember,
+} from './repositories/members.repository.js';
 
-export interface StoreMember {
-  userId: string;
-  name: string;
-  email: string;
-  role: MemberRole;
-  isActive: boolean;
-  createdAt: Date;
-}
+export type { StoreMember };
 
 export const LAST_OWNER_MESSAGE = 'A store must keep at least one owner';
 export const NOT_ALLOWED_MESSAGE = 'Insufficient permissions';
@@ -35,6 +30,7 @@ export const NOT_ALLOWED_MESSAGE = 'Insufficient permissions';
 export class StoreMembersService {
   constructor(
     private readonly tenants: TenantDatabase,
+    private readonly members: MembersRepository,
     private readonly passwords: PasswordService,
     private readonly passwordReset: PasswordResetService,
     private readonly audit: AuditService,
@@ -43,7 +39,7 @@ export class StoreMembersService {
   /** Every query names the store itself: the scope is a second line of defence. */
   list(actor: TenantContext): Promise<StoreMember[]> {
     return this.tenants.run({ storeId: actor.storeId }, (tx) =>
-      this.selectMembers(tx, actor.storeId),
+      this.members.list(tx, actor.storeId),
     );
   }
 
@@ -74,23 +70,10 @@ export class StoreMembersService {
             'name is required when the email has no account yet',
           );
         }
-        const [already] = await tx
-          .select({ id: storeMembers.id })
-          .from(storeMembers)
-          .where(
-            and(
-              eq(storeMembers.storeId, actor.storeId),
-              eq(storeMembers.userId, user.id),
-            ),
-          )
-          .limit(1);
-        if (already) throw new ConflictException('User is already a member');
-
-        await tx.insert(storeMembers).values({
-          storeId: actor.storeId,
-          userId: user.id,
-          role: input.role,
-        });
+        if (await this.members.exists(tx, actor.storeId, user.id)) {
+          throw new ConflictException('User is already a member');
+        }
+        await this.members.add(tx, actor.storeId, user.id, input.role);
         await this.audit.recordStoreUser(
           tx,
           actor,
@@ -98,7 +81,7 @@ export class StoreMembersService {
           { type: 'user', id: user.id },
           { role: input.role, newAccount: user.created },
         );
-        const members = await this.selectMembers(tx, actor.storeId);
+        const members = await this.members.list(tx, actor.storeId);
         return {
           member: members.find((m) => m.userId === user.id)!,
           invited: user.created,
@@ -131,15 +114,7 @@ export class StoreMembersService {
       if (target.role === 'OWNER' && newRole !== 'OWNER') {
         await this.assertAnotherOwner(tx, actor.storeId, targetUserId);
       }
-      await tx
-        .update(storeMembers)
-        .set({ role: newRole })
-        .where(
-          and(
-            eq(storeMembers.storeId, actor.storeId),
-            eq(storeMembers.userId, targetUserId),
-          ),
-        );
+      await this.members.setRole(tx, actor.storeId, targetUserId, newRole);
       await this.audit.recordStoreUser(
         tx,
         actor,
@@ -147,7 +122,7 @@ export class StoreMembersService {
         { type: 'user', id: targetUserId },
         { from: target.role, to: newRole },
       );
-      const members = await this.selectMembers(tx, actor.storeId);
+      const members = await this.members.list(tx, actor.storeId);
       return members.find((m) => m.userId === targetUserId)!;
     });
   }
@@ -162,14 +137,7 @@ export class StoreMembersService {
       if (target.role === 'OWNER') {
         await this.assertAnotherOwner(tx, actor.storeId, targetUserId);
       }
-      await tx
-        .delete(storeMembers)
-        .where(
-          and(
-            eq(storeMembers.storeId, actor.storeId),
-            eq(storeMembers.userId, targetUserId),
-          ),
-        );
+      await this.members.remove(tx, actor.storeId, targetUserId);
       await this.audit.recordStoreUser(
         tx,
         actor,
@@ -180,44 +148,19 @@ export class StoreMembersService {
     });
   }
 
-  private async selectMembers(
-    tx: TenantTransaction,
-    storeId: string,
-  ): Promise<StoreMember[]> {
-    return tx
-      .select({
-        userId: users.id,
-        name: users.name,
-        email: users.email,
-        role: storeMembers.role,
-        isActive: users.isActive,
-        createdAt: storeMembers.createdAt,
-      })
-      .from(storeMembers)
-      .innerJoin(users, eq(users.id, storeMembers.userId))
-      .where(eq(storeMembers.storeId, storeId))
-      .orderBy(asc(storeMembers.createdAt), asc(users.email));
-  }
-
   /** Locks the target row; 404 when they are not a member of this store. */
   private async lockTarget(
     tx: TenantTransaction,
     actor: TenantContext,
     targetUserId: string,
   ): Promise<{ role: MemberRole }> {
-    const [target] = await tx
-      .select({ role: storeMembers.role })
-      .from(storeMembers)
-      .where(
-        and(
-          eq(storeMembers.storeId, actor.storeId),
-          eq(storeMembers.userId, targetUserId),
-        ),
-      )
-      .for('update')
-      .limit(1);
-    if (!target) throw new NotFoundException('Member not found');
-    return target;
+    const role = await this.members.findRoleForUpdate(
+      tx,
+      actor.storeId,
+      targetUserId,
+    );
+    if (!role) throw new NotFoundException('Member not found');
+    return { role };
   }
 
   /** Locks every owner row, so two concurrent demotions cannot both succeed. */
@@ -226,14 +169,8 @@ export class StoreMembersService {
     storeId: string,
     leavingUserId: string,
   ): Promise<void> {
-    const owners = await tx
-      .select({ userId: storeMembers.userId })
-      .from(storeMembers)
-      .where(
-        and(eq(storeMembers.storeId, storeId), eq(storeMembers.role, 'OWNER')),
-      )
-      .for('update');
-    if (!owners.some((owner) => owner.userId !== leavingUserId)) {
+    const owners = await this.members.lockOwnerIds(tx, storeId);
+    if (!owners.some((userId) => userId !== leavingUserId)) {
       throw new ConflictException(LAST_OWNER_MESSAGE);
     }
   }

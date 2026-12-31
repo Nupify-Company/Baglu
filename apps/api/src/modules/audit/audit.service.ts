@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { auditLogs } from '../../database/schema/index.js';
 import type { TenantTransaction } from '../tenancy/tenant-database.service.js';
+import { AuditRepository } from './repositories/audit.repository.js';
 
 export interface AuditEntry {
   actor: {
@@ -22,8 +22,10 @@ export interface AuditEntry {
  */
 @Injectable()
 export class AuditService {
+  constructor(private readonly records: AuditRepository) {}
+
   async record(tx: TenantTransaction, entry: AuditEntry): Promise<void> {
-    await tx.insert(auditLogs).values({
+    await this.records.append(tx, {
       actorType: entry.actor.type,
       actorId: entry.actor.id ?? null,
       actorLabel: entry.actor.label ?? null,

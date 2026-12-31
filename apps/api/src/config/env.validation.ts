@@ -77,6 +77,13 @@ const envSchema = z.object({
     .min(1)
     .max(10_000)
     .default(10),
+  // Reads of the public catalog a single address may make per minute.
+  CATALOG_RATE_LIMIT_PER_MINUTE: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100_000)
+    .default(240),
   // 32 random bytes, base64. Encrypts the platform team's authenticator
   // secrets. Without it the platform panel API is switched off.
   PLATFORM_MFA_KEY: z

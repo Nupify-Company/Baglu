@@ -1,5 +1,13 @@
-import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../../common/decorators/public.decorator.js';
 import type { Page } from '../../../common/http/pagination.js';
 import { PublicProductsQueryDto } from './dto/public-catalog.dto.js';
@@ -15,6 +23,7 @@ import {
 const CACHE = 'public, max-age=30, s-maxage=60';
 
 @Public()
+@UseGuards(ThrottlerGuard)
 @ApiTags('Public catalog')
 @Controller('public/stores/:storeSlug')
 export class PublicCatalogController {

@@ -20,6 +20,10 @@ import { OptionsController } from './options/options.controller.js';
 import { OptionsService } from './options/options.service.js';
 import { PublicCatalogRepository } from './public/repositories/public-catalog.repository.js';
 import { DrizzlePublicCatalogRepository } from './public/repositories/drizzle-public-catalog.repository.js';
+import { ConfigService } from '@nestjs/config';
+import { ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import type { Environment } from '../../config/env.validation.js';
+import { THROTTLER_STORAGE } from '../valkey/valkey.module.js';
 import { PublicCatalogController } from './public/public-catalog.controller.js';
 import { PublicCatalogService } from './public/public-catalog.service.js';
 import { StockHistoryController } from './stock/stock-history.controller.js';
@@ -32,7 +36,33 @@ import { ProductsController } from './products/products.controller.js';
 import { ProductsService } from './products/products.service.js';
 
 @Module({
-  imports: [TenancyModule],
+  imports: [
+    TenancyModule,
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService, THROTTLER_STORAGE],
+      useFactory: (
+        config: ConfigService<Environment, true>,
+        storage: ThrottlerStorage,
+      ) => {
+        // Tests read the catalog far more than a shopper would; they can
+        // set TEST_CATALOG_LIMIT to exercise the real limit.
+        const test = config.get('NODE_ENV', { infer: true }) === 'test';
+        const limit = test
+          ? Number(process.env.TEST_CATALOG_LIMIT ?? 100_000)
+          : config.get('CATALOG_RATE_LIMIT_PER_MINUTE', { infer: true });
+        return {
+          storage,
+          throttlers: [
+            {
+              name: 'catalog-ip',
+              ttl: 60_000,
+              limit,
+            },
+          ],
+        };
+      },
+    }),
+  ],
   controllers: [
     CategoriesController,
     ProductsController,

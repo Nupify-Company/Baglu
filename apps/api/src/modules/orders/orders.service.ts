@@ -34,6 +34,7 @@ import {
   productOptionGroups,
   productOptionValues,
 } from '../../database/schema/index.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../catalog/stock/stock.service.js';
 import {
   TenantDatabase,
@@ -44,6 +45,7 @@ import type {
   ChangeOrderStatusDto,
   CreateOrderDto,
   ListOrdersQueryDto,
+  QuoteDto,
   OrderStatus,
 } from './dto/order.dto.js';
 import { DEDUCTS_STOCK_ON, canTransition } from './order-status.js';
@@ -86,9 +88,26 @@ export interface OrderHistoryEntry {
 
 export interface Order extends Omit<OrderSummary, 'itemCount'> {
   notes: string | null;
+  couponCode: string | null;
   items: OrderItem[];
   history: OrderHistoryEntry[];
   updatedAt: Date;
+}
+
+export interface Quote {
+  items: Pick<
+    OrderItem,
+    | 'variantId'
+    | 'productName'
+    | 'options'
+    | 'quantity'
+    | 'unitPriceCents'
+    | 'totalCents'
+  >[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  couponCode: string | null;
 }
 
 export interface PlacedOrder {
@@ -99,6 +118,7 @@ export interface PlacedOrder {
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
+  couponCode: string | null;
   createdAt: Date;
   whatsapp: {
     number: string | null;
@@ -112,6 +132,7 @@ export class OrdersService {
   constructor(
     private readonly tenants: TenantDatabase,
     private readonly stock: StockService,
+    private readonly coupons: CouponsService,
   ) {}
 
   // ---- public: the shopper places an order -------------------------------
@@ -121,6 +142,13 @@ export class OrdersService {
       const lines = this.mergeLines(dto.items);
       const resolved = await this.resolveItems(tx, storeId, lines);
       const subtotal = resolved.reduce((sum, item) => sum + item.totalCents, 0);
+
+      const coupon = dto.couponCode
+        ? await this.coupons.apply(tx, storeId, dto.couponCode, subtotal, {
+            redeem: true,
+          })
+        : null;
+      const discount = coupon?.discountCents ?? 0;
 
       const number = await this.nextNumber(tx, storeId);
       const [order] = await tx
@@ -132,8 +160,10 @@ export class OrdersService {
           customerPhone: dto.customerPhone,
           notes: dto.notes || null,
           subtotalCents: subtotal,
-          discountCents: 0,
-          totalCents: subtotal,
+          discountCents: discount,
+          totalCents: subtotal - discount,
+          couponId: coupon?.id ?? null,
+          couponCode: coupon?.code ?? null,
         })
         .returning();
       const items = await tx
@@ -169,7 +199,7 @@ export class OrdersService {
         subtotalCents: order!.subtotalCents,
         discountCents: order!.discountCents,
         totalCents: order!.totalCents,
-        couponCode: null,
+        couponCode: order!.couponCode,
         notes: order!.notes,
       });
       const whatsappNumber = settings?.whatsappNumber ?? null;
@@ -181,6 +211,7 @@ export class OrdersService {
         subtotalCents: order!.subtotalCents,
         discountCents: order!.discountCents,
         totalCents: order!.totalCents,
+        couponCode: order!.couponCode,
         createdAt: order!.createdAt,
         whatsapp: {
           number: whatsappNumber,
@@ -191,6 +222,40 @@ export class OrdersService {
     });
     if (!placed) throw new NotFoundException(STORE_NOT_FOUND);
     return placed;
+  }
+
+  /** What the bag would cost, with the coupon applied but not used up. */
+  async quote(slug: string, dto: QuoteDto): Promise<Quote> {
+    const quote = await this.tenants.runPublic(slug, async (tx, storeId) => {
+      const resolved = await this.resolveItems(
+        tx,
+        storeId,
+        this.mergeLines(dto.items),
+      );
+      const subtotal = resolved.reduce((sum, item) => sum + item.totalCents, 0);
+      const coupon = dto.couponCode
+        ? await this.coupons.apply(tx, storeId, dto.couponCode, subtotal, {
+            redeem: false,
+          })
+        : null;
+      const discount = coupon?.discountCents ?? 0;
+      return {
+        items: resolved.map((item) => ({
+          variantId: item.variantId,
+          productName: item.productName,
+          options: item.options,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+          totalCents: item.totalCents,
+        })),
+        subtotalCents: subtotal,
+        discountCents: discount,
+        totalCents: subtotal - discount,
+        couponCode: coupon?.code ?? null,
+      };
+    });
+    if (!quote) throw new NotFoundException(STORE_NOT_FOUND);
+    return quote;
   }
 
   // ---- panel -------------------------------------------------------------
@@ -273,6 +338,9 @@ export class OrdersService {
       } else if (to === 'CANCELLED' && current.stockDeducted) {
         await this.moveStock(tx, tenant, current, 'RETURN');
         stockDeducted = false;
+      }
+      if (to === 'CANCELLED' && current.couponId) {
+        await this.coupons.release(tx, tenant.storeId, current.couponId);
       }
       await tx
         .update(orders)
@@ -506,6 +574,7 @@ export class OrdersService {
     return {
       ...this.toSummary(order),
       notes: order.notes,
+      couponCode: order.couponCode,
       updatedAt: order.updatedAt,
       items: items.map((item) => this.toItem(item)),
       history: history.map((entry) => ({

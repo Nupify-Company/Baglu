@@ -13,6 +13,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import { coupons } from './coupons.js';
 import { orderStatus } from './enums.js';
 import { productVariants } from './product-variants.js';
 import { stores } from './stores.js';
@@ -43,6 +44,9 @@ export const orders = pgTable(
     subtotalCents: integer('subtotal_cents').notNull(),
     discountCents: integer('discount_cents').default(0).notNull(),
     totalCents: integer('total_cents').notNull(),
+    // The coupon used, and its code as it was written at the time.
+    couponId: uuid('coupon_id'),
+    couponCode: varchar('coupon_code', { length: 40 }),
     // True while the order holds units taken from stock, so a cancellation
     // knows whether there is anything to give back.
     stockDeducted: boolean('stock_deducted').default(false).notNull(),
@@ -56,6 +60,11 @@ export const orders = pgTable(
   (t) => [
     unique('orders_store_id_unique').on(t.storeId, t.id),
     unique('orders_store_number_unique').on(t.storeId, t.number),
+    foreignKey({
+      name: 'orders_coupon_fk',
+      columns: [t.storeId, t.couponId],
+      foreignColumns: [coupons.storeId, coupons.id],
+    }),
     index('orders_store_status_idx').on(t.storeId, t.status, t.createdAt),
     check(
       'orders_amounts_check',

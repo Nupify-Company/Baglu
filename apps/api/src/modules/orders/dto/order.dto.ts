@@ -69,6 +69,14 @@ export class CreateOrderDto {
   @MaxLength(500)
   notes?: string;
 
+  @ApiPropertyOptional({ description: 'Discount coupon code' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(40)
+  couponCode?: string;
+
   @ApiProperty({ type: [OrderItemInputDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -115,4 +123,23 @@ export class ListOrdersQueryDto extends PaginationQueryDto {
   @Type(() => Date)
   @IsDate()
   to?: Date;
+}
+
+/** The bag: what the shopper would pay, before placing the order. */
+export class QuoteDto {
+  @ApiPropertyOptional({ description: 'Discount coupon code' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(40)
+  couponCode?: string;
+
+  @ApiProperty({ type: [OrderItemInputDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_ORDER_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemInputDto)
+  items!: OrderItemInputDto[];
 }

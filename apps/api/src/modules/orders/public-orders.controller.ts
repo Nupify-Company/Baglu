@@ -8,10 +8,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator.js';
-import { CreateOrderDto } from './dto/order.dto.js';
-import { type PlacedOrder, OrdersService } from './orders.service.js';
+import { CreateOrderDto, QuoteDto } from './dto/order.dto.js';
+import {
+  type PlacedOrder,
+  type Quote,
+  OrdersService,
+} from './orders.service.js';
 
 @Public()
 @ApiTags('Public orders')
@@ -19,8 +23,23 @@ import { type PlacedOrder, OrdersService } from './orders.service.js';
 export class PublicOrdersController {
   constructor(private readonly orders: OrdersService) {}
 
+  @Post('quote')
+  @UseGuards(ThrottlerGuard)
+  @SkipThrottle({ 'orders-ip': true })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Price the bag and check a coupon, without placing an order',
+  })
+  quote(
+    @Param('storeSlug') storeSlug: string,
+    @Body() dto: QuoteDto,
+  ): Promise<Quote> {
+    return this.orders.quote(storeSlug, dto);
+  }
+
   @Post()
   @UseGuards(ThrottlerGuard)
+  @SkipThrottle({ 'quote-ip': true })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Place an order without logging in',

@@ -12,6 +12,10 @@ export const stores = pgTable('stores', {
   email: varchar('email', { length: 255 }),
   phone: varchar('phone', { length: 20 }),
   status: storeStatus('status').default('ACTIVE').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });

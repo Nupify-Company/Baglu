@@ -14,3 +14,4 @@ export * from './inventory-movements.js';
 export * from './sessions.js';
 export * from './password-reset-tokens.js';
 export * from './orders.js';
+export * from './coupons.js';

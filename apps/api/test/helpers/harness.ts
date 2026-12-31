@@ -135,6 +135,7 @@ export class Harness {
         'order_status_history',
         'order_items',
         'orders',
+        'coupons',
         'store_order_counters',
         'inventory_movements',
         'variant_options',

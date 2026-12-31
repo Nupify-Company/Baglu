@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { Environment } from '../../config/env.validation.js';
+import { CouponsModule } from '../coupons/coupons.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { TenancyModule } from '../tenancy/tenancy.module.js';
 import { OrdersController } from './orders.controller.js';
@@ -12,6 +13,7 @@ import { PublicOrdersController } from './public-orders.controller.js';
   imports: [
     TenancyModule,
     CatalogModule,
+    CouponsModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Environment, true>) => ({
@@ -20,6 +22,13 @@ import { PublicOrdersController } from './public-orders.controller.js';
             name: 'orders-ip',
             ttl: 60_000,
             limit: config.get('ORDER_RATE_LIMIT_PER_MINUTE', { infer: true }),
+          },
+          // The bag is priced more often than an order is placed.
+          {
+            name: 'quote-ip',
+            ttl: 60_000,
+            limit:
+              config.get('ORDER_RATE_LIMIT_PER_MINUTE', { infer: true }) * 6,
           },
         ],
       }),

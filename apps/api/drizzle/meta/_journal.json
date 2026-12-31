@@ -71,6 +71,13 @@
       "when": 1798719097408,
       "tag": "0009_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798719448331,
+      "tag": "0010_coupons",
+      "breakpoints": true
     }
   ]
 }

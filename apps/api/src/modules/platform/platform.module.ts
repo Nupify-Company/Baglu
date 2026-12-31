@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuditQueryService } from '../audit/audit-query.service.js';
-import { PasswordService } from '../auth/password.service.js';
+import { Argon2PasswordHasher } from '../auth/argon2-password-hasher.js';
+import { PasswordHasher } from '../auth/password-hasher.js';
 import { TenancyModule } from '../tenancy/tenancy.module.js';
 import { PlatformAuthController } from './platform-auth.controller.js';
 import { PlatformAuthGuard } from './platform-auth.guard.js';
@@ -60,7 +61,7 @@ function accountKey(req: Record<string, unknown>): string {
       useClass: DrizzlePlatformStoresRepository,
     },
     AuditQueryService,
-    PasswordService,
+    { provide: PasswordHasher, useClass: Argon2PasswordHasher },
   ],
   exports: [PlatformAuthService],
 })

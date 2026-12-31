@@ -1,7 +1,7 @@
-import { PasswordService } from './password.service.js';
+import { Argon2PasswordHasher } from './argon2-password-hasher.js';
 
-describe('PasswordService', () => {
-  const service = new PasswordService();
+describe('Argon2PasswordHasher', () => {
+  const service = new Argon2PasswordHasher();
 
   it('hashes with Argon2id in PHC format and never stores the password', async () => {
     const hash = await service.hash('correct horse battery staple');

@@ -4,9 +4,9 @@ import type {
   UsersRepository,
 } from '../users/repositories/users.repository.js';
 import { AuthService, INVALID_CREDENTIALS_MESSAGE } from './auth.service.js';
-import { PasswordService } from './password.service.js';
+import { Argon2PasswordHasher } from './argon2-password-hasher.js';
 
-const passwords = new PasswordService();
+const passwords = new Argon2PasswordHasher();
 const password = 'a-strong-password';
 let user: UserCredentials;
 let repository: {

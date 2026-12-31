@@ -9,7 +9,7 @@ import type { Pool } from 'pg';
 import { RequirePermission } from '../src/common/decorators/require-permission.decorator.js';
 import { TenantScoped } from '../src/common/decorators/tenant-scoped.decorator.js';
 import { configureApp } from '../src/configure-app.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const origin = 'http://localhost:3001';
@@ -50,7 +50,7 @@ class ProbeRbacController {
 
 async function memberToken(role: 'OWNER' | 'ADMIN' | 'STAFF') {
   const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   const {
     rows: [user],
   } = await owner.query(

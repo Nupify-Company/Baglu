@@ -6,7 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import type { Pool } from 'pg';
 import { configureApp } from '../src/configure-app.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const password = 'a-strong-password';
@@ -16,7 +16,7 @@ const createdEmails: string[] = [];
 
 async function createUser(isActive = true) {
   const email = `auth-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   await pool.query(
     'INSERT INTO users (name, email, password_hash, is_active) VALUES ($1, $2, $3, $4)',
     ['Auth Fixture', email, hash, isActive],

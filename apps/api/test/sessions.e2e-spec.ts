@@ -6,7 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import type { Pool } from 'pg';
 import { configureApp } from '../src/configure-app.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import {
   hashToken,
   SessionService,
@@ -22,7 +22,7 @@ let sessions: SessionService;
 
 async function createUser() {
   const email = `session-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   const {
     rows: [row],
   } = await pool.query(

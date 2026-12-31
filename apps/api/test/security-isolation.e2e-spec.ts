@@ -6,7 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import type { Pool, PoolClient } from 'pg';
 import { configureApp } from '../src/configure-app.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const origin = 'http://localhost:3001';
@@ -44,7 +44,7 @@ async function createStore(label: string) {
 
 async function createActor(storeId: string, role: Role): Promise<Actor> {
   const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   const {
     rows: [user],
   } = await pool.query(
@@ -271,7 +271,10 @@ describe('privilege escalation', () => {
       'SELECT role FROM store_members WHERE store_id = $1 AND user_id = ANY($2) ORDER BY role',
       [a.storeId, [a.actors.OWNER.id, a.actors.ADMIN.id]],
     );
-    expect(rows.map((r) => r.role).sort((x, y) => x.localeCompare(y))).toEqual(['ADMIN', 'OWNER']);
+    expect(rows.map((r) => r.role).sort((x, y) => x.localeCompare(y))).toEqual([
+      'ADMIN',
+      'OWNER',
+    ]);
   });
 
   it('rejects a role that does not exist', async () => {

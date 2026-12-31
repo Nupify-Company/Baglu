@@ -14,7 +14,8 @@ import { DrizzlePasswordResetRepository } from './repositories/drizzle-password-
 import { DrizzleSessionsRepository } from './repositories/drizzle-sessions.repository.js';
 import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { PasswordResetService } from './password-reset.service.js';
-import { PasswordService } from './password.service.js';
+import { Argon2PasswordHasher } from './argon2-password-hasher.js';
+import { PasswordHasher } from './password-hasher.js';
 import { SessionCookies } from './session-cookies.js';
 import { SessionService } from './session.service.js';
 import { SessionsRepository } from './repositories/sessions.repository.js';
@@ -48,7 +49,7 @@ function loginAccountKey(req: Record<string, unknown>): string {
   controllers: [AuthController],
   providers: [
     AuthService,
-    PasswordService,
+    { provide: PasswordHasher, useClass: Argon2PasswordHasher },
     SessionService,
     { provide: SessionsRepository, useClass: DrizzleSessionsRepository },
     SessionCookies,
@@ -64,7 +65,7 @@ function loginAccountKey(req: Record<string, unknown>): string {
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [
-    PasswordService,
+    PasswordHasher,
     SessionService,
     SessionCookies,
     PasswordResetService,

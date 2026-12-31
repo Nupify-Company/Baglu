@@ -10,7 +10,7 @@ import {
   PasswordResetNotifier,
   type PasswordResetMessage,
 } from '../src/modules/auth/password-reset-notifier.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { StoreProvisioningService } from '../src/modules/stores/store-provisioning.service.js';
 import { openTestDatabase } from './test-database.js';
 
@@ -155,7 +155,7 @@ describe('store provisioning', () => {
   it('keeps the password of an owner who already has an account', async () => {
     const email = `existing-${randomUUID()}@example.com`;
     emails.push(email);
-    const hash = await new PasswordService().hash('existing-password-1');
+    const hash = await new Argon2PasswordHasher().hash('existing-password-1');
     await pool.query(
       'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)',
       ['Existing', email, hash],

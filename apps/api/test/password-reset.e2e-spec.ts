@@ -10,7 +10,7 @@ import {
   PasswordResetNotifier,
   type PasswordResetMessage,
 } from '../src/modules/auth/password-reset-notifier.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const origin = 'http://localhost:3001';
@@ -23,7 +23,7 @@ const emails: string[] = [];
 
 async function createUser() {
   const email = `reset-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(oldPassword);
+  const hash = await new Argon2PasswordHasher().hash(oldPassword);
   await pool.query(
     'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)',
     ['Reset Fixture', email, hash],

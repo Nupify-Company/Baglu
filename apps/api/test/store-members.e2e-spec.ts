@@ -10,7 +10,7 @@ import {
   PasswordResetNotifier,
   type PasswordResetMessage,
 } from '../src/modules/auth/password-reset-notifier.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const origin = 'http://localhost:3001';
@@ -51,7 +51,7 @@ async function createStore(label: string) {
 
 async function createActor(storeId: string, role: Role): Promise<Actor> {
   const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   const {
     rows: [user],
   } = await pool.query(

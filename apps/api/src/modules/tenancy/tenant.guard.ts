@@ -7,14 +7,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { TENANT_SCOPED_KEY } from '../../common/decorators/tenant-scoped.decorator.js';
-import { stores, storeMembers } from '../../database/schema/index.js';
 import { PlatformSessionService } from '../platform/platform-session.service.js';
+import { MembershipRepository } from './repositories/membership.repository.js';
 import { TenantDatabase } from './tenant-database.service.js';
 
-export type MemberRole = (typeof storeMembers.$inferSelect)['role'];
+export type MemberRole = 'OWNER' | 'ADMIN' | 'STAFF';
 
 export interface TenantContext {
   storeId: string;
@@ -38,6 +37,7 @@ export class TenantGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly tenants: TenantDatabase,
+    private readonly memberships: MembershipRepository,
     private readonly platformSessions: PlatformSessionService,
   ) {}
 
@@ -63,24 +63,12 @@ export class TenantGuard implements CanActivate {
 
     // Runs under row-level security with only the user in scope, so a user can
     // only ever see their own membership rows.
-    const [membership] = await this.tenants.run(
-      { userId: auth.user.id },
-      (tx) =>
-        tx
-          .select({ role: storeMembers.role, status: stores.status })
-          .from(storeMembers)
-          .innerJoin(stores, eq(stores.id, storeMembers.storeId))
-          .where(
-            and(
-              eq(storeMembers.storeId, requested),
-              eq(storeMembers.userId, auth.user.id),
-            ),
-          )
-          .limit(1),
+    const membership = await this.tenants.run({ userId: auth.user.id }, (tx) =>
+      this.memberships.find(tx, requested, auth.user.id),
     );
 
     // One answer for "no such store", "not a member" and "store suspended".
-    if (!membership || membership.status !== 'ACTIVE') {
+    if (!membership || membership.storeStatus !== 'ACTIVE') {
       throw new ForbiddenException('Store access denied');
     }
 

@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PasswordResetService } from '../auth/password-reset.service.js';
-import { PasswordService } from '../auth/password.service.js';
+import { PasswordHasher } from '../auth/password-hasher.js';
 import { canManageRole } from '../tenancy/permissions.js';
 import {
   TenantDatabase,
@@ -32,7 +32,7 @@ export class StoreMembersService {
     private readonly tenants: TenantDatabase,
     private readonly members: MembersRepository,
     private readonly users: UsersRepository,
-    private readonly passwords: PasswordService,
+    private readonly passwords: PasswordHasher,
     private readonly passwordReset: PasswordResetService,
     private readonly audit: AuditService,
   ) {}

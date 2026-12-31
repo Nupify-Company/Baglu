@@ -12,7 +12,7 @@ import { TenantScoped } from '../src/common/decorators/tenant-scoped.decorator.j
 import { configureApp } from '../src/configure-app.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { products } from '../src/database/schema/index.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { TenancyModule } from '../src/modules/tenancy/tenancy.module.js';
 import { TenantDatabase } from '../src/modules/tenancy/tenant-database.service.js';
 import type { TenantContext } from '../src/modules/tenancy/tenant.guard.js';
@@ -63,7 +63,7 @@ async function createStore(label: string) {
 
 async function createUser(label: string) {
   const email = `${label}-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   const {
     rows: [row],
   } = await owner.query(
@@ -82,7 +82,7 @@ const addMember = (storeId: string, userId: string, role = 'OWNER') =>
 
 const addProduct = (storeId: string, name: string) =>
   owner.query(
-    "INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, $2, $3, 1000)",
+    'INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, $2, $3, 1000)',
     [storeId, name, randomUUID()],
   );
 

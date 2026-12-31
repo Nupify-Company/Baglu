@@ -10,7 +10,7 @@ import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { LightMyRequestResponse } from 'fastify';
 import type { Pool } from 'pg';
 import { configureApp } from '../../src/configure-app.js';
-import { PasswordService } from '../../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../../src/modules/auth/argon2-password-hasher.js';
 import { PlatformAuthService } from '../../src/modules/platform/platform-auth.service.js';
 import { codeFor, stepAt } from '../../src/modules/platform/totp.js';
 import { openTestDatabase } from '../test-database.js';
@@ -91,7 +91,7 @@ export class Harness {
 
   async createActor(storeId: string, role: Role): Promise<Actor> {
     const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-    const hash = await new PasswordService().hash(PASSWORD);
+    const hash = await new Argon2PasswordHasher().hash(PASSWORD);
     const {
       rows: [user],
     } = await this.pool.query(

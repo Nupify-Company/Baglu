@@ -8,7 +8,7 @@ import {
 import type { Pool } from 'pg';
 import { Public } from '../src/common/decorators/public.decorator.js';
 import { configureApp } from '../src/configure-app.js';
-import { PasswordService } from '../src/modules/auth/password.service.js';
+import { Argon2PasswordHasher } from '../src/modules/auth/argon2-password-hasher.js';
 import { openTestDatabase } from './test-database.js';
 
 const origin = 'http://localhost:3001';
@@ -39,7 +39,7 @@ class ProbeController {
 
 async function loginFixture() {
   const email = `guard-${randomUUID()}@example.com`;
-  const hash = await new PasswordService().hash(password);
+  const hash = await new Argon2PasswordHasher().hash(password);
   await pool.query(
     'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)',
     ['Guard Fixture', email, hash],

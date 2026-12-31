@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersRepository } from '../users/repositories/users.repository.js';
-import { PasswordService } from './password.service.js';
+import { PasswordHasher } from './password-hasher.js';
 
 /** The only user data that ever leaves the authentication layer. */
 export interface AuthenticatedUser {
@@ -20,7 +20,7 @@ export class AuthService {
 
   constructor(
     private readonly users: UsersRepository,
-    private readonly passwords: PasswordService,
+    private readonly passwords: PasswordHasher,
   ) {
     this.decoyHash = this.passwords.hash(randomBytes(32).toString('hex'));
     this.decoyHash.catch(() => undefined);

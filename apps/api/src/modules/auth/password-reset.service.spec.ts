@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { PasswordResetMessage } from './password-reset-notifier.js';
 import type { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { PasswordResetService } from './password-reset.service.js';
-import { PasswordService } from './password.service.js';
+import { Argon2PasswordHasher } from './argon2-password-hasher.js';
 import { hashToken } from './session.service.js';
 import type { UsersRepository } from '../users/repositories/users.repository.js';
 
@@ -29,7 +29,7 @@ function build(found: typeof user | undefined | null = user) {
       },
       consume,
     } as unknown as PasswordResetRepository,
-    new PasswordService(),
+    new Argon2PasswordHasher(),
     {
       send: async (message: PasswordResetMessage) => {
         sent.push(message);

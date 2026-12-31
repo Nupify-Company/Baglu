@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Environment } from '../../config/env.validation.js';
 import { AuditService } from '../audit/audit.service.js';
-import { PasswordService } from '../auth/password.service.js';
+import { PasswordHasher } from '../auth/password-hasher.js';
 import { hashToken } from '../auth/session.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
 import { IDLE_MS } from './platform-session.service.js';
@@ -42,7 +42,7 @@ export class PlatformAuthService {
     private readonly admins: PlatformAdminsRepository,
     private readonly tenants: TenantDatabase,
     private readonly config: ConfigService<Environment, true>,
-    private readonly passwords: PasswordService,
+    private readonly passwords: PasswordHasher,
     private readonly audit: AuditService,
   ) {}
 

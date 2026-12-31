@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { PasswordResetService } from '../auth/password-reset.service.js';
-import { PasswordService } from '../auth/password.service.js';
+import { PasswordHasher } from '../auth/password-hasher.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
 import { categoryTemplateRows } from '../catalog/category-template-rows.js';
 import { CategoriesRepository } from '../catalog/categories/repositories/categories.repository.js';
@@ -52,7 +52,7 @@ export class StoreProvisioningService {
     private readonly categories: CategoriesRepository,
     private readonly users: UsersRepository,
     private readonly members: MembersRepository,
-    private readonly passwords: PasswordService,
+    private readonly passwords: PasswordHasher,
     private readonly passwordReset: PasswordResetService,
   ) {}
 

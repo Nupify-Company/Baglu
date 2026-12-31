@@ -5,7 +5,7 @@ import type { Environment } from '../../config/env.validation.js';
 import { UsersRepository } from '../users/repositories/users.repository.js';
 import { PasswordResetNotifier } from './password-reset-notifier.js';
 import { PasswordResetRepository } from './repositories/password-reset.repository.js';
-import { PasswordService } from './password.service.js';
+import { PasswordHasher } from './password-hasher.js';
 import { hashToken } from './session.service.js';
 
 export const INVALID_RESET_TOKEN_MESSAGE = 'Invalid or expired token';
@@ -15,7 +15,7 @@ export class PasswordResetService {
   constructor(
     private readonly users: UsersRepository,
     private readonly tokens: PasswordResetRepository,
-    private readonly passwords: PasswordService,
+    private readonly passwords: PasswordHasher,
     private readonly notifier: PasswordResetNotifier,
     private readonly config: ConfigService<Environment, true>,
   ) {}

@@ -206,7 +206,7 @@ describe('changing and deleting', () => {
     const {
       rows: [product],
     } = await h.pool.query(
-      "INSERT INTO products (store_id, gender, name, slug, price) VALUES ($1, 'UNISEX', 'P', $2, '1.00') RETURNING id",
+      "INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, 'P', $2, 1000) RETURNING id",
       [storeA, randomUUID()],
     );
     await h.pool.query(

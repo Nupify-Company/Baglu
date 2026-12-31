@@ -8,4 +8,6 @@ export const storeType = pgEnum('store_type', [
 export const memberRole = pgEnum('member_role', ['OWNER', 'ADMIN', 'STAFF']);
 export const productStatus = pgEnum('product_status', ['DRAFT', 'ACTIVE', 'HIDDEN']);
 export const movementType = pgEnum('movement_type', ['IN', 'OUT', 'ADJUSTMENT', 'RETURN']);
-export const shoeGender = pgEnum('shoe_gender', ['MEN', 'WOMEN', 'UNISEX']);
+export const productCondition = pgEnum('product_condition', ['NEW', 'USED']);
+// SIZE_BR options hold Brazilian sizes (whole or half numbers); GENERIC is free text.
+export const optionKind = pgEnum('option_kind', ['GENERIC', 'SIZE_BR']);

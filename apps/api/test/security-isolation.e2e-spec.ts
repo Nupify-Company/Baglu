@@ -84,7 +84,7 @@ async function createTenant(label: string): Promise<Tenant> {
     [storeId, randomUUID()],
   );
   await pool.query(
-    "INSERT INTO products (store_id, gender, name, slug, price) VALUES ($1, 'UNISEX', 'P', $2, '10.00')",
+    "INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, 'P', $2, 1000)",
     [storeId, randomUUID()],
   );
   return { storeId, actors };
@@ -394,7 +394,7 @@ describe('row-level security, queried directly as the application role', () => {
       categories:
         "INSERT INTO categories (store_id, name, slug) VALUES ($1, 'x', 'x')",
       products:
-        "INSERT INTO products (store_id, gender, name, slug, price) VALUES ($1, 'UNISEX', 'x', 'x', '1')",
+        "INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, 'x', 'x', 1000)",
     };
     for (const [table, sql] of Object.entries(inserts)) {
       await expect(

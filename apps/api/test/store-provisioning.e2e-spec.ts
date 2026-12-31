@@ -76,6 +76,10 @@ afterAll(async () => {
       'DELETE FROM store_settings WHERE store_id IN (SELECT id FROM stores WHERE slug = ANY($1))',
       [slugs],
     );
+    await pool?.query(
+      'DELETE FROM categories WHERE store_id IN (SELECT id FROM stores WHERE slug = ANY($1))',
+      [slugs],
+    );
     await pool?.query('DELETE FROM stores WHERE slug = ANY($1)', [slugs]);
     await pool?.query('DELETE FROM users WHERE email = ANY($1)', [emails]);
   } finally {

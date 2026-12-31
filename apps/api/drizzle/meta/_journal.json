@@ -43,6 +43,13 @@
       "when": 1798595311814,
       "tag": "0005_store_type_and_custom_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798717774413,
+      "tag": "0006_generic_catalog_model",
+      "breakpoints": true
     }
   ]
 }

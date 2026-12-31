@@ -82,7 +82,7 @@ const addMember = (storeId: string, userId: string, role = 'OWNER') =>
 
 const addProduct = (storeId: string, name: string) =>
   owner.query(
-    "INSERT INTO products (store_id, gender, name, slug, price) VALUES ($1, 'UNISEX', $2, $3, '100.00')",
+    "INSERT INTO products (store_id, name, slug, price_cents) VALUES ($1, $2, $3, 1000)",
     [storeId, name, randomUUID()],
   );
 
@@ -235,10 +235,9 @@ describe('row-level isolation', () => {
     const attempt = tenants.run({ storeId: world.storeA }, (tx) =>
       tx.insert(products).values({
         storeId: world.storeB,
-        gender: 'UNISEX',
         name: 'Planted',
         slug: randomUUID(),
-        price: '1.00',
+        priceCents: 100,
       }),
     );
     await expect(attempt).rejects.toThrow();

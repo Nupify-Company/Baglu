@@ -15,12 +15,11 @@ const otherUserId = randomUUID();
 const variantId = randomUUID();
 const product = {
   storeId,
-  gender: 'UNISEX',
   name: 'Fixture',
   slug: productId,
-  price: '100.00',
+  priceCents: 10_000,
 } as const;
-const variant = { storeId, productId, sizeBr: '38.5', sku: productId };
+const variant = { storeId, productId, sku: productId, combinationKey: '' };
 const movement = {
   storeId,
   variantId,
@@ -44,7 +43,12 @@ beforeAll(async () => {
 
   await db.insert(schema.stores).values([
     { id: storeId, name: 'Fixture', slug: storeId, storeType: 'PERFUME' },
-    { id: otherStoreId, name: 'Fixture', slug: otherStoreId, storeType: 'PERFUME' },
+    {
+      id: otherStoreId,
+      name: 'Fixture',
+      slug: otherStoreId,
+      storeType: 'PERFUME',
+    },
   ]);
   await db.insert(schema.users).values([
     {
@@ -117,7 +121,7 @@ async function rejectsConstraint(
   }
 }
 
-it('migrates the isolated database and creates exactly the thirteen application tables', async () => {
+it('migrates the isolated database and creates exactly the sixteen application tables', async () => {
   const result = await client?.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
   );
@@ -127,6 +131,8 @@ it('migrates the isolated database and creates exactly the thirteen application 
     'password_reset_tokens',
     'product_categories',
     'product_images',
+    'product_option_groups',
+    'product_option_values',
     'product_variants',
     'products',
     'sessions',
@@ -135,77 +141,81 @@ it('migrates the isolated database and creates exactly the thirteen application 
     'store_settings',
     'stores',
     'users',
+    'variant_options',
   ]);
 });
 
-it('rejects negative stock and unsupported sizes', async () => {
+it('rejects negative stock', async () => {
   await rejectsConstraint(
     () =>
-      db
-        .insert(schema.productVariants)
-        .values({ ...variant, stockQuantity: -1, sku: null, sizeBr: '39' }),
+      db.insert(schema.productVariants).values({
+        ...variant,
+        stockQuantity: -1,
+        sku: null,
+        combinationKey: 'x',
+      }),
     'variants_stock_check',
-    '23514',
-  );
-  await rejectsConstraint(
-    () =>
-      db
-        .insert(schema.productVariants)
-        .values({ ...variant, sku: null, sizeBr: '39.2' }),
-    'variants_size_check',
     '23514',
   );
 });
 
-it('rejects negative prices, invalid comparison prices and NaN', async () => {
-  for (const price of ['-1', 'NaN']) {
-    await rejectsConstraint(
-      () =>
-        db
-          .insert(schema.products)
-          .values({ ...product, slug: randomUUID(), price }),
-      price === 'NaN' ? 'products_price_finite_check' : 'products_price_check',
-      '23514',
-    );
-    await rejectsConstraint(
-      () =>
-        db.insert(schema.productVariants).values({
-          ...variant,
-          sizeBr: '39',
-          sku: null,
-          priceOverride: price,
-        }),
-      price === 'NaN' ? 'variants_price_finite_check' : 'variants_price_check',
-      '23514',
-    );
-  }
+it('rejects invalid product prices', async () => {
+  const insert = (values: Record<string, unknown>) => () =>
+    db
+      .insert(schema.products)
+      .values({ ...product, slug: randomUUID(), ...values } as never);
   await rejectsConstraint(
-    () =>
-      db
-        .insert(schema.products)
-        .values({ ...product, slug: randomUUID(), compareAtPrice: '99' }),
+    insert({ priceCents: -1 }),
     'products_price_check',
     '23514',
   );
   await rejectsConstraint(
+    insert({ priceCents: 1000, compareAtPriceCents: 999 }),
+    'products_price_check',
+    '23514',
+  );
+  // A price is required unless the product is sold on request.
+  await rejectsConstraint(
+    insert({ priceCents: null }),
+    'products_price_check',
+    '23514',
+  );
+  // On request means no price at all.
+  await rejectsConstraint(
+    insert({ priceOnRequest: true }),
+    'products_price_check',
+    '23514',
+  );
+  await expect(
+    insert({ priceOnRequest: true, priceCents: null })(),
+  ).resolves.toBeDefined();
+});
+
+it('rejects a negative variant price', async () => {
+  await rejectsConstraint(
     () =>
-      db
-        .insert(schema.products)
-        .values({ ...product, slug: randomUUID(), compareAtPrice: 'NaN' }),
-    'products_price_finite_check',
+      db.insert(schema.productVariants).values({
+        ...variant,
+        sku: null,
+        combinationKey: 'p',
+        priceOverrideCents: -1,
+      }),
+    'variants_price_check',
     '23514',
   );
 });
 
-it('rejects repeated sizes per product and SKUs per store', async () => {
+it('rejects repeated option combinations per product and SKUs per store', async () => {
   await rejectsConstraint(
     () => db.insert(schema.productVariants).values({ ...variant, sku: null }),
-    'variants_product_size_uq',
+    'variants_product_combination_uq',
     '23505',
   );
   await rejectsConstraint(
     () =>
-      db.insert(schema.productVariants).values({ ...variant, sizeBr: '39' }),
+      db
+        .insert(schema.productVariants)
+        .values({ ...variant, combinationKey: 'other' }),
     'variants_store_sku_uq',
     '23505',
   );
@@ -296,7 +306,10 @@ it('rejects inconsistent movement balances and directions', async () => {
 
 it('enforces slug, membership, association, email and primary image uniqueness', async () => {
   await rejectsConstraint(
-    () => db.insert(schema.stores).values({ name: 'Duplicate', slug: storeId, storeType: 'PERFUME' }),
+    () =>
+      db
+        .insert(schema.stores)
+        .values({ name: 'Duplicate', slug: storeId, storeType: 'PERFUME' }),
     'stores_slug_unique',
     '23505',
   );

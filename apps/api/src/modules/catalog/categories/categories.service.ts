@@ -101,6 +101,8 @@ export class CategoriesService {
               description: dto.description,
               position: dto.position,
               isActive: dto.isActive,
+              suggestedOptionGroups: dto.suggestedOptionGroups,
+              attributeFields: dto.attributeFields,
             })
             .returning(),
       );
@@ -124,6 +126,12 @@ export class CategoriesService {
       ...(dto.description !== undefined && { description: dto.description }),
       ...(dto.position !== undefined && { position: dto.position }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.suggestedOptionGroups !== undefined && {
+        suggestedOptionGroups: dto.suggestedOptionGroups,
+      }),
+      ...(dto.attributeFields !== undefined && {
+        attributeFields: dto.attributeFields,
+      }),
     };
     if (Object.keys(changes).length === 0) return this.get(tenant, id);
     try {

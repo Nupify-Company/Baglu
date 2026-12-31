@@ -13,6 +13,7 @@ import { PasswordResetService } from '../auth/password-reset.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TenantDatabase } from '../tenancy/tenant-database.service.js';
 import { isUniqueViolation } from '../../common/http/db-errors.js';
+import { applyCategoryTemplate } from '../catalog/apply-category-template.js';
 import { findOrCreateUser } from './find-or-create-user.js';
 import { isValidSlug } from './slug.js';
 
@@ -92,6 +93,8 @@ export class StoreProvisioningService {
           storeType: input.storeType,
         });
         await tx.insert(storeSettings).values({ storeId });
+        // Starting categories, option groups and fields for this kind of store.
+        await applyCategoryTemplate(tx, storeId, input.storeType);
 
         const owner = await findOrCreateUser(tx, {
           name: ownerName,

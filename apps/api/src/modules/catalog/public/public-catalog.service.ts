@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { type Page, pageOffset } from '../../../common/http/pagination.js';
 import {
+  type OpeningDay,
   categories,
   productCategories,
   productImages,
@@ -46,6 +47,12 @@ export interface PublicStore {
     textColor: string | null;
     description: string | null;
     themeConfig: Record<string, unknown>;
+  };
+  info: {
+    paymentMethods: string[];
+    deliveryInfo: string | null;
+    timezone: string;
+    openingHours: OpeningDay[] | null;
   };
   banners: {
     title: string | null;
@@ -152,6 +159,12 @@ export class PublicCatalogService {
         textColor: settings?.textColor ?? null,
         description: settings?.description ?? null,
         themeConfig: settings?.themeConfig ?? {},
+      },
+      info: {
+        paymentMethods: settings?.paymentMethods ?? [],
+        deliveryInfo: settings?.deliveryInfo ?? null,
+        timezone: 'America/Sao_Paulo',
+        openingHours: settings?.openingHours ?? null,
       },
       banners,
     };

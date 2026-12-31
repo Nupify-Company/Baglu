@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
 import { validateEnv } from './config/env.validation.js';
+import { SettingsModule } from './modules/settings/settings.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
@@ -32,6 +33,8 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
     TenancyModule,
     StoresModule,
     CatalogModule,
+    // Keep modules that import TenancyModule after AuthModule: guard order follows import order.
+    SettingsModule,
     HealthModule,
   ],
   controllers: [AppController],

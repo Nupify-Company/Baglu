@@ -232,6 +232,7 @@ describe('the public catalog', () => {
       'appearance',
       'banners',
       'contact',
+      'info',
       'name',
       'slug',
       'storeType',

@@ -1,6 +1,13 @@
 import { pgTable, uuid, varchar, text, jsonb, timestamp } from 'drizzle-orm/pg-core';
 import { stores } from './stores.js';
 
+export interface OpeningDay {
+  day: number;
+  closed: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+}
+
 export const storeSettings = pgTable('store_settings', {
   storeId: uuid('store_id').primaryKey().references(() => stores.id),
   logoUrl: text('logo_url'),
@@ -13,6 +20,12 @@ export const storeSettings = pgTable('store_settings', {
   whatsappNumber: varchar('whatsapp_number', { length: 20 }),
   instagramUrl: text('instagram_url'),
   description: text('description'),
+  // Accepted payment methods, as labels shown to shoppers (e.g. "Pix").
+  paymentMethods: jsonb('payment_methods').$type<string[]>().default([]).notNull(),
+  // How the store delivers or lets customers pick up an order.
+  deliveryInfo: text('delivery_info'),
+  // Seven entries, one per weekday (0 = Sunday), in Brasilia time. Null until set.
+  openingHours: jsonb('opening_hours').$type<OpeningDay[]>(),
   themeConfig: jsonb('theme_config').$type<Record<string, unknown>>().default({}).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

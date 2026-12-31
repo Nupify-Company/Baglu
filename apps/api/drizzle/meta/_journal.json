@@ -57,6 +57,13 @@
       "when": 1798718428747,
       "tag": "0007_public_store_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798718817199,
+      "tag": "0008_store_settings_info",
+      "breakpoints": true
     }
   ]
 }
